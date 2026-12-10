@@ -72,7 +72,7 @@ flowchart LR
 
 ### 스킬 설치
 
-저장소를 클론한 뒤 사용 중인 에이전트의 스킬 경로에 `skills/notion-okf` 폴더를 복사합니다.
+[최신 GitHub Release](https://github.com/NANMAZINO/notion-okf/releases/latest)에서 `notion-okf-skill.zip`을 내려받아 사용 중인 에이전트의 스킬 경로에 압축을 풉니다.
 
 | 에이전트 / 도구 | 프로젝트 단위 경로 | 전역 경로 |
 |---|---|---|
@@ -83,11 +83,10 @@ flowchart LR
 | **기타 MCP 에이전트** | `AGENTS.md`, `CLAUDE.md` 또는 시스템 프롬프트에 [SKILL.md](./skills/notion-okf/SKILL.md) 내용 연결 | — |
 
 ```bash
-git clone https://github.com/NANMAZINO/notion-okf.git
-
-# 예시: 공용 .agents/ 규칙을 쓰는 프로젝트에 설치
+# Release zip으로 바로 설치 (git clone 불필요)
 mkdir -p .agents/skills
-cp -r notion-okf/skills/notion-okf .agents/skills/notion-okf
+curl -fsSL https://github.com/NANMAZINO/notion-okf/releases/latest/download/notion-okf-skill.zip -o notion-okf-skill.zip
+unzip -o notion-okf-skill.zip -d .agents/skills && rm notion-okf-skill.zip
 ```
 
 ---

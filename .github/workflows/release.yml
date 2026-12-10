@@ -1,0 +1,31 @@
+name: Release Skill Bundle
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Package notion-okf skill zip
+        run: |
+          (cd skills && zip -r ../notion-okf-skill.zip notion-okf -x "*/__pycache__/*")
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" notion-okf-skill.zip \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

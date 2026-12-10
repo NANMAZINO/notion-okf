@@ -72,7 +72,7 @@ Full methodology, per-question breakdown, and raw logs: [benchmarks/README.md](.
 
 ### Install the Skill
 
-Clone this repository and copy `skills/notion-okf` into your agent's skills directory:
+Download `notion-okf-skill.zip` from the [latest GitHub Release](https://github.com/NANMAZINO/notion-okf/releases/latest) and extract `notion-okf/` into your agent's skills directory:
 
 | Agent / Tool | Project-level Path | Global Path |
 |---|---|---|
@@ -83,11 +83,10 @@ Clone this repository and copy `skills/notion-okf` into your agent's skills dire
 | **Other MCP Agents** | Include [SKILL.md](./skills/notion-okf/SKILL.md) in `AGENTS.md`, `CLAUDE.md`, or system instructions | — |
 
 ```bash
-git clone https://github.com/NANMAZINO/notion-okf.git
-
-# Example: install into a project using the shared .agents/ convention
+# Quick install via Release zip (no git clone required)
 mkdir -p .agents/skills
-cp -r notion-okf/skills/notion-okf .agents/skills/notion-okf
+curl -fsSL https://github.com/NANMAZINO/notion-okf/releases/latest/download/notion-okf-skill.zip -o notion-okf-skill.zip
+unzip -o notion-okf-skill.zip -d .agents/skills && rm notion-okf-skill.zip
 ```
 
 ---
