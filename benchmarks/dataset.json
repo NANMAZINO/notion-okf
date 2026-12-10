@@ -1,0 +1,283 @@
+{
+  "title": "OKF Benchmark KB (NovaPay)",
+  "description": "30-concept synthetic engineering knowledge base used in the v2 36-run Notion MCP benchmark.",
+  "notion_database_url": "https://www.notion.so/example/okf-benchmark-kb",
+  "concepts": [
+    {
+      "slug": "webhook-retry-policy",
+      "title": "Webhook Retry Policy",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Exponential backoff retry schedule (5 attempts) and dead-letter replay procedure for merchant webhooks.",
+      "tags": ["webhooks", "payments", "reliability"],
+      "body": "## Policy\n\nOutbound merchant webhooks use exponential backoff with **5 retries**: `10s`, `1m`, `5m`, `30m`, `2h`.\nHTTP `2xx` within 5 seconds counts as delivered.\n\n## Dead-Letter Handling\n\nAfter 5 consecutive failures, the event moves to the `webhook_dead_letter` queue and triggers an alert in `#pay-alerts`.\nOn-call engineers replay events manually using `replay-webhook --id <event_id>` after confirming the merchant endpoint is healthy."
+    },
+    {
+      "slug": "auth-token-policy",
+      "title": "Auth Token Policy",
+      "type": "concept",
+      "status": "stable",
+      "description": "JWT access token (15m) and rotating refresh token (14d) lifecycle and compromise policy.",
+      "tags": ["auth", "security"],
+      "related": ["token-revocation-runbook", "api-rate-limits"],
+      "body": "## Token Lifecycle\n\n- **Access Token (JWT)**: 15-minute TTL, signed with RS256.\n- **Refresh Token**: 14-day TTL, opaque token stored hashed in PostgreSQL with strict rotation on every refresh.\n- Reusing an already rotated refresh token triggers automatic session family revocation.\n\n## Compromise Response\n\nWhen token leakage is suspected, follow the token revocation runbook immediately and verify WAF rate-limit blocks for brute-force 401 spikes."
+    },
+    {
+      "slug": "token-revocation-runbook",
+      "title": "Token Revocation Runbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Step-by-step incident procedure to revoke compromised NovaPay access and refresh tokens via CLI and Redis.",
+      "tags": ["auth", "security", "incident"],
+      "related": ["auth-token-policy", "api-rate-limits"],
+      "body": "## Immediate Steps\n\n1. Run `novapay-cli revoke-family --user <uid>` to invalidate the entire refresh token family in PostgreSQL.\n2. Push active access token JTIs into the Redis `revoked_jti` set with a 15-minute TTL (matching max access token lifetime).\n3. Audit recent 401/403 spikes against WAF auto-block thresholds in API Rate Limits.\n4. Notify the merchant security contact if an API credential was involved."
+    },
+    {
+      "slug": "api-rate-limits",
+      "title": "API Rate Limits",
+      "type": "reference",
+      "status": "stable",
+      "description": "Per-key API request quotas (600 req/min) and WAF 15-minute auto-block rule for 401 auth spikes.",
+      "tags": ["api", "security", "waf"],
+      "related": ["waf-unblock-runbook", "auth-token-policy"],
+      "body": "## Standard Quotas\n\n- **Standard API Key**: 600 requests/minute per key (burst 100/sec).\n- **Webhook Replay API**: 30 requests/minute per merchant.\n\n## Security Auto-Block\n\nIf a client IP generates more than **20 HTTP 401 responses within 1 minute**, the edge WAF automatically blocks the IP for **15 minutes** (returning HTTP 429)."
+    },
+    {
+      "slug": "legacy-refund-batch",
+      "title": "Legacy Refund Batch Processor",
+      "type": "concept",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Former nightly 02:00 KST batch refund processor with 72-hour SLA; replaced by realtime-refund-engine.",
+      "tags": ["refunds", "legacy"],
+      "body": "## Deprecated Notice\n\n**Deprecated as of 2025-09-30.** Replaced by Realtime Refund Engine (`realtime-refund-engine`).\n\n## Historical Behavior\n\nPreviously, refunds were queued in PostgreSQL and processed once daily at 02:00 KST via a cron batch job with a 72-hour SLA. Do not reference this workflow for current operations."
+    },
+    {
+      "slug": "realtime-refund-engine",
+      "title": "Realtime Refund Engine",
+      "type": "decision",
+      "status": "stable",
+      "description": "Current Kafka-based real-time refund architecture with 5-minute card and 2-hour bank refund SLAs.",
+      "tags": ["refunds", "kafka", "architecture"],
+      "related": ["settlement-sla-metric"],
+      "body": "## Decision\n\nSince October 2025, NovaPay processes refunds through an event-driven Kafka pipeline (`refund.requested` -> `refund.settled`) instead of nightly batches.\n\n## Current SLA\n\n- **Card authorization cancellation**: within **5 minutes**\n- **Bank account refund transfer**: within **2 hours**\n- Tracked against the 99.5% monthly compliance target defined in Settlement SLA Metric."
+    },
+    {
+      "slug": "settlement-sla-metric",
+      "title": "Settlement SLA Metric",
+      "type": "metric",
+      "status": "stable",
+      "description": "Monthly 99.5% SLA attainment KPI for real-time refunds and merchant settlement payouts.",
+      "tags": ["metrics", "refunds", "settlement"],
+      "body": "## Definition\n\nMeasures the percentage of refund and merchant payout events completed within their promised SLA window per calendar month.\n\n- **Target**: >= 99.5% monthly attainment\n- **Alert threshold**: < 99.0% over any rolling 24-hour window\n- **Data source**: `analytics.settlement_sla_daily` in BigQuery."
+    },
+    {
+      "slug": "payment-state-machine",
+      "title": "Payment State Machine",
+      "type": "concept",
+      "status": "stable",
+      "description": "Canonical payment lifecycle states from CREATED through SETTLED and terminal failure transitions.",
+      "tags": ["payments", "core"],
+      "body": "## States\n\n`CREATED` -> `AUTHORIZED` -> `CAPTURED` -> `SETTLED`.\nTerminal failure states: `EXPIRED` (after 30 minutes without authorization), `VOIDED`, `FAILED`.\nPartial captures are allowed once per authorization within 7 days."
+    },
+    {
+      "slug": "idempotency-key-spec",
+      "title": "Idempotency Key Spec",
+      "type": "reference",
+      "status": "stable",
+      "description": "UUIDv4 Idempotency-Key header contract with 24-hour Redis deduplication and payload hash check.",
+      "tags": ["api", "payments"],
+      "body": "## Spec\n\nAll mutating POST endpoints require an `Idempotency-Key` header (UUIDv4).\nKeys are cached in Redis for **24 hours** with request payload SHA-256 hash verification.\nReusing a key with a different payload returns HTTP `409 Conflict`."
+    },
+    {
+      "slug": "card-tokenization",
+      "title": "Card Tokenization",
+      "type": "concept",
+      "status": "stable",
+      "description": "Vault-based card PAN tokenization using AES-256-GCM envelope encryption and opaque tok_card_* tokens.",
+      "tags": ["security", "pci", "payments"],
+      "related": ["pci-dss-scope"],
+      "body": "## Overview\n\nRaw PAN numbers never enter NovaPay core services. The isolated Vault service exchanges PAN + expiry for an opaque `tok_card_*` token using AES-256-GCM envelope encryption backed by Cloud KMS."
+    },
+    {
+      "slug": "pci-dss-scope",
+      "title": "PCI-DSS Scope Boundary",
+      "type": "reference",
+      "status": "stable",
+      "description": "Network and service boundary defining which NovaPay components fall inside PCI-DSS CDE scope.",
+      "tags": ["security", "pci", "compliance"],
+      "body": "## Scope Boundary\n\nOnly the `vault-svc` VPC and HSM-backed KMS keys fall inside the PCI-DSS Cardholder Data Environment (CDE). Core API, Kafka brokers, and analytics warehouses store only tokenized references."
+    },
+    {
+      "slug": "db-failover-runbook",
+      "title": "Database Failover Runbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Primary PostgreSQL failover steps to promote the synchronous standby in ap-northeast-2b.",
+      "tags": ["database", "infra", "incident"],
+      "body": "## Procedure\n\n1. Confirm primary PostgreSQL unavailability across 3 consecutive health checks (30s).\n2. Promote the synchronous standby in `ap-northeast-2b` via `pg-failover --promote`.\n3. Update PgBouncer upstream config and verify write latency < 20ms.\n4. Post incident timeline in `#infra-incidents`."
+    },
+    {
+      "slug": "fraud-score-threshold",
+      "title": "Fraud Score Thresholds",
+      "type": "metric",
+      "status": "stable",
+      "description": "Real-time transaction fraud score bands for auto-approve, 3DS step-up, and auto-decline.",
+      "tags": ["fraud", "payments", "ml"],
+      "body": "## Thresholds\n\n- `0 - 49`: Auto-approve\n- `50 - 79`: Step-up 3DS authentication required\n- `80 - 100`: Auto-decline and log to `fraud_review_queue`\n\nModel weights are retrained weekly on chargeback labels."
+    },
+    {
+      "slug": "merchant-onboarding-draft",
+      "title": "Merchant Onboarding KYC Flow",
+      "type": "concept",
+      "status": "draft",
+      "description": "[DRAFT] Proposed automated OCR KYC verification workflow for small merchant onboarding.",
+      "tags": ["onboarding", "kyc"],
+      "body": "## Draft Notes\n\nProposed automated KYC document verification flow for small merchants using OCR + business registry API. Still awaiting legal sign-off on retention period."
+    },
+    {
+      "slug": "legacy-api-key-v1",
+      "title": "Legacy API Key v1 Auth",
+      "type": "reference",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Retired static X-Nova-Key v1 authentication scheme replaced by auth-token-policy.",
+      "tags": ["auth", "legacy"],
+      "body": "## Deprecated Notice\n\n**Deprecated as of 2025-06-01.** Static long-lived `X-Nova-Key` headers were retired in favor of short-lived JWT access tokens (`auth-token-policy`). Do not issue v1 keys."
+    },
+    {
+      "slug": "waf-unblock-runbook",
+      "title": "WAF Unblock Runbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Procedure to lift an edge WAF 401 auto-block via #sec-ops approval and waf-unblock CLI within 10 minutes.",
+      "tags": ["waf", "security", "incident"],
+      "related": ["api-rate-limits", "token-revocation-runbook"],
+      "body": "## Unblock Procedure\n\nWhen a legitimate merchant IP is auto-blocked by the edge WAF after 401 auth spikes:\n\n1. Verify the merchant has rotated compromised credentials via Token Revocation Runbook.\n2. Open a security ticket in Jira (`SEC-*`) with source IP and incident summary.\n3. Post in `#sec-ops` and run `waf-unblock --ip <addr> --ticket <JIRA>` after security on-call approval.\n4. Edge WAF removes the IP block within **10 minutes** (temporary 24-hour whitelist optional)."
+    },
+    {
+      "slug": "legacy-settlement-cron",
+      "title": "Legacy Weekly Settlement Cron",
+      "type": "concept",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Former weekly Tuesday 04:00 KST settlement cron with 5-business-day turnaround.",
+      "tags": ["settlement", "refunds", "legacy"],
+      "body": "## Deprecated Notice\n\n**Deprecated as of 2025-09-30.** Replaced by Realtime Refund Engine (`realtime-refund-engine`) and daily merchant payout cycles.\n\n## Historical Behavior\n\nNovaPay previously ran a weekly Tuesday 04:00 KST settlement cron job covering both refunds and payouts with a 5-business-day turnaround. Do not use for current SLA reporting."
+    },
+    {
+      "slug": "chargeback-dispute-flow",
+      "title": "Chargeback Dispute Flow",
+      "type": "runbook",
+      "status": "stable",
+      "description": "End-to-end chargeback dispute handling, balance freeze, and 7-day merchant evidence submission flow.",
+      "tags": ["disputes", "payments"],
+      "body": "## Dispute Lifecycle\n\n1. Card network sends chargeback webhook (`dispute.opened`).\n2. NovaPay freezes the disputed amount from merchant pending balance.\n3. Merchant uploads evidence within **7 calendar days** via Portal or API.\n4. Representment decision typically resolves within 30-45 days."
+    },
+    {
+      "slug": "merchant-payout-schedule",
+      "title": "Merchant Payout Schedule",
+      "type": "reference",
+      "status": "stable",
+      "description": "Merchant settlement payout schedule (T+2 standard, T+1 enterprise) and 10,000 KRW minimum threshold.",
+      "tags": ["settlement", "payments"],
+      "body": "## Payout Cadence\n\n- **Standard merchants**: T+2 business days at 10:00 KST.\n- **Enterprise merchants**: T+1 business day at 09:00 KST.\n- Minimum payout threshold is 10,000 KRW; balances below threshold roll over to the next business day."
+    },
+    {
+      "slug": "webhook-signature-verify",
+      "title": "Webhook Signature Verification",
+      "type": "reference",
+      "status": "stable",
+      "description": "HMAC-SHA256 webhook signature header verification and 5-minute timestamp tolerance rule.",
+      "tags": ["webhooks", "security"],
+      "body": "## Verification\n\nEvery NovaPay webhook includes `X-Nova-Signature` (`t=<unix_ts>,v1=<hmac_sha256>`).\nMerchants must verify the HMAC-SHA256 signature using their webhook signing secret and reject timestamps older than **5 minutes** to prevent replay attacks."
+    },
+    {
+      "slug": "oauth-client-scopes",
+      "title": "OAuth Client Scopes",
+      "type": "reference",
+      "status": "stable",
+      "description": "Granular OAuth 2.0 scope definitions for NovaPay API clients and quarterly least-privilege audit policy.",
+      "tags": ["auth", "api"],
+      "body": "## Scopes\n\nOAuth 2.0 client credentials support granular scopes: `payments:read`, `payments:write`, `refunds:write`, `webhooks:manage`, `settlements:read`.\nProduction keys follow least-privilege assignment and are audited quarterly."
+    },
+    {
+      "slug": "refund-fee-allocation",
+      "title": "Refund Fee Allocation Policy",
+      "type": "decision",
+      "status": "stable",
+      "description": "Policy on NovaPay refund processing fee waivers vs non-refundable card network interchange fees.",
+      "tags": ["refunds", "payments"],
+      "body": "## Fee Rule\n\nFor full or partial card refunds initiated within 30 days, NovaPay waives the refund processing fee, while original acquiring interchange fees are non-refundable per card network rules."
+    },
+    {
+      "slug": "kafka-partition-strategy",
+      "title": "Kafka Partition Strategy",
+      "type": "decision",
+      "status": "stable",
+      "description": "Kafka 32-partition strategy keyed by merchant_id for ordered payment and refund event processing.",
+      "tags": ["kafka", "architecture", "infra"],
+      "body": "## Partitioning\n\nPayment and refund Kafka topics (`payment.events`, `refund.requested`) use **32 partitions** keyed by `merchant_id` to preserve per-merchant ordering while scaling horizontally across consumer groups."
+    },
+    {
+      "slug": "redis-cluster-sizing",
+      "title": "Redis Cluster Sizing",
+      "type": "reference",
+      "status": "stable",
+      "description": "3-shard Redis cluster sizing and volatile-ttl eviction settings for idempotency keys and revoked JTIs.",
+      "tags": ["redis", "infra"],
+      "body": "## Topology\n\nProduction Redis runs a 3-shard cluster (3 primaries + 3 replicas) in `ap-northeast-2`, storing idempotency keys (24h TTL) and `revoked_jti` entries (15m TTL) with `volatile-ttl` eviction policy."
+    },
+    {
+      "slug": "api-versioning-policy",
+      "title": "API Versioning Policy",
+      "type": "decision",
+      "status": "stable",
+      "description": "Date-based API versioning header policy with 18-month backward compatibility window.",
+      "tags": ["api", "versioning"],
+      "body": "## Versioning\n\nNovaPay REST API uses date-based headers (`Nova-Version: 2026-01-01`). Breaking changes are introduced only in new dated versions; older versions remain supported for **18 months** after deprecation notice."
+    },
+    {
+      "slug": "currency-fx-conversion",
+      "title": "Currency FX Conversion",
+      "type": "concept",
+      "status": "stable",
+      "description": "Fiat multi-currency FX conversion rules (KRW, USD, JPY, EUR) with 0.8% spread and 15-minute checkout lock.",
+      "tags": ["fx", "settlement", "payments"],
+      "body": "## Supported Fiat Currencies\n\nNovaPay supports fiat multi-currency settlement in **KRW, USD, JPY, and EUR** using real-time interbank FX rates plus a 0.8% spread. Cross-border FX locks for 15 minutes during checkout."
+    },
+    {
+      "slug": "settlement-reconciliation-draft",
+      "title": "Settlement Reconciliation Job",
+      "type": "runbook",
+      "status": "draft",
+      "description": "[DRAFT] Automated daily 3-way settlement reconciliation job between ledger, acquirer, and bank files.",
+      "tags": ["settlement", "infra"],
+      "body": "## Draft Notes\n\nProposed automated 3-way reconciliation job comparing NovaPay ledger, card acquirer files, and bank statements every morning at 07:00 KST. Pending finance ops review."
+    },
+    {
+      "slug": "instant-payout-beta-draft",
+      "title": "Instant Payout Beta Proposal",
+      "type": "concept",
+      "status": "draft",
+      "description": "[DRAFT] Proposed 24/7 instant merchant payout beta with 0.35% surcharge, pending launch approval.",
+      "tags": ["settlement", "payments"],
+      "body": "## Draft Notes\n\nBeta proposal for instant 24/7 merchant payouts via Faster Payments rails with a 0.35% instant-settlement surcharge. Not yet approved for production launch."
+    },
+    {
+      "slug": "legacy-webhook-v1-xml",
+      "title": "Legacy Webhook v1 XML Format",
+      "type": "reference",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Retired v1 XML webhook format without HMAC signatures; replaced by signed JSON webhooks.",
+      "tags": ["webhooks", "legacy"],
+      "body": "## Deprecated Notice\n\n**Deprecated as of 2024-12-31.** Legacy XML webhook format (`v1/xml`) without HMAC signatures was retired in favor of JSON webhooks (`webhook-retry-policy` and `webhook-signature-verify`)."
+    },
+    {
+      "slug": "legacy-3ds-v1-flow",
+      "title": "Legacy 3DS v1 Flow",
+      "type": "concept",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Sunset 3D Secure 1.0 redirect authentication flow replaced by 3DS 2.2.",
+      "tags": ["fraud", "security", "legacy"],
+      "body": "## Deprecated Notice\n\n**Deprecated as of 2024-06-30.** 3D Secure 1.0 redirect flow was sunset globally and replaced by 3DS 2.2 challenge flow triggered via Fraud Score Thresholds."
+    }
+  ]
+}
