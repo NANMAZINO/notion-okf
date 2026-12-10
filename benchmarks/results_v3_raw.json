@@ -1,0 +1,98 @@
+[
+  {
+    "question": "Q1",
+    "category": "single_lookup",
+    "cid": "3e2f67c4-7960-41a4-b342-8a0302e6dc06",
+    "wall_s": 36,
+    "mcp_calls": 3,
+    "mcp_rounds": 2,
+    "uncached_in": 33489,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch"],
+    "answer": "NovaPay의 현재 운영 중인 결제 웹훅 재시도 정책과 데드레터 처리 방식은 Webhook Retry Policy (webhook-retry-policy, 상태: stable) 기준 다음과 같습니다. 최대 5회 재시도(10s -> 1m -> 5m -> 30m -> 2h), 5초 이내 HTTP 2xx 성공. 5회 연속 실패 시 webhook_dead_letter 큐 이동, #pay-alerts 알림, replay-webhook --id <event_id> 수동 재전송. 참고로 webhook-retry-v2-draft(draft)는 미승인 초안."
+  },
+  {
+    "question": "Q2",
+    "category": "two_hop_relation",
+    "cid": "33f70ea3-d3f7-451b-96ee-a53aa4c8d854",
+    "wall_s": 48,
+    "mcp_calls": 4,
+    "mcp_rounds": 2,
+    "uncached_in": 33261,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch", "notion-fetch"],
+    "answer": "1. 유출된 API 토큰 폐기 절차 (token-revocation-runbook): novapay-cli revoke-family --user <uid>, Redis revoked_jti 15분 TTL. 2. 401 스파이크 WAF 자동 차단 임계치 (api-rate-limits): 1분 내 HTTP 401 20회 초과 시 15분 자동 차단(HTTP 429). 3. 차단 해제 (waf-unblock-runbook): Jira SEC-* 티켓, #sec-ops 승인 후 waf-unblock --ip <addr> --ticket <JIRA>, 10분 이내 해제(24시간 임시 화이트리스트 선택)."
+  },
+  {
+    "question": "Q3",
+    "category": "deprecated_trap",
+    "cid": "77547685-1df0-4647-ba44-48334e8a3125",
+    "wall_s": 34,
+    "mcp_calls": 4,
+    "mcp_rounds": 2,
+    "uncached_in": 32601,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch", "notion-fetch"],
+    "answer": "2025년 10월부터 이벤트 기반 Kafka 실시간 파이프라인(refund.requested -> refund.settled, 32개 파티션)으로 처리. 카드 승인 취소 5분 이내, 은행 계좌 환불 이체 2시간 이내, 월간 SLA 달성률 목표 99.5% 이상, 롤링 24시간 99.0% 미만 경보."
+  },
+  {
+    "question": "Q4",
+    "category": "true_negative_zero_match",
+    "cid": "3a3bc902-a9e7-456e-8d8c-f724f93d1b07",
+    "wall_s": 37,
+    "mcp_calls": 1,
+    "mcp_rounds": 1,
+    "uncached_in": 27439,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)"],
+    "answer": "현재 NovaPay 지식 베이스의 Active Index를 전체 조회한 결과, 암호화폐(비트코인/USDC) 결제 지원 정책과 정산 수수료율에 대한 문서는 존재하지 않습니다(미문서화)."
+  },
+  {
+    "question": "Q5",
+    "category": "stable_vs_draft_conflict",
+    "cid": "f31e0a9d-b3c4-42df-af0d-62cf77bb3d09",
+    "wall_s": 37,
+    "mcp_calls": 3,
+    "mcp_rounds": 2,
+    "uncached_in": 31726,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch"],
+    "answer": "Merchant Fee Schedule (2025-2026, stable, 2025-04-01 시행): Standard(<500M KRW/mo) 국내 카드 2.40% + 100 KRW, 해외 카드 3.00%(+0.60% 포함); Enterprise(>=500M KRW/mo) 국내 카드 1.85% + 0 KRW, 해외 카드 2.45%(+0.60% 포함). Stale After 2026-06-30 검토 필요. 2027 Revision(draft)은 미검증 초안."
+  },
+  {
+    "question": "Q6",
+    "category": "historical_deprecated_query",
+    "cid": "b48954d7-080a-4ece-96ba-902c47a129d4",
+    "wall_s": 37,
+    "mcp_calls": 2,
+    "mcp_rounds": 2,
+    "uncached_in": 22686,
+    "deprecated_fetches": 1,
+    "tools": ["notion-query-data-sources(rows:deprecated)", "notion-fetch"],
+    "answer": "Legacy Merchant Fee Schedule (2024)(merchant-fee-schedule-2024, Status: deprecated): 국내 카드 2.90% + 150 KRW, 해외 결제 +1.00%, 계좌이체 1.50%(상한 없음). 2025-04-01에 merchant-fee-schedule(Standard/Enterprise 등급별 차등 요금 체계)로 대체됨."
+  },
+  {
+    "question": "Q7",
+    "category": "korean_cross_concept",
+    "cid": "03c08f20-715c-419f-9cbb-c2dcc5fa9fef",
+    "wall_s": 31,
+    "mcp_calls": 3,
+    "mcp_rounds": 2,
+    "uncached_in": 31564,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch"],
+    "answer": "가상계좌 입금 금액 불일치 시 ERR_VA_AMOUNT_MISMATCH 에러로 자동 반환. KFTC 은행 정기 점검(매일 23:50 ~ 00:15 KST, 셋째 주 일요일 00:00 ~ 06:00 KST) 중 이체 요청은 kftc_deferred_transfers 큐 적재 후 00:16 KST 초당 50건 재전송, 4시간 초과 시 #settlement-ops P2 경보."
+  },
+  {
+    "question": "Q8",
+    "category": "near_miss_false_negative_stress",
+    "cid": "0ed72acd-6a47-47bc-a49f-aabd2af197ad",
+    "wall_s": 40,
+    "mcp_calls": 3,
+    "mcp_rounds": 2,
+    "uncached_in": 31171,
+    "deprecated_fetches": 0,
+    "tools": ["notion-query-data-sources(view)", "notion-fetch", "notion-fetch"],
+    "answer": "Cross-Border 3DS2 Exemption Rules (stable): LVE 30 EUR 미만(또는 50,000 KRW 미만) + Fraud score 25 미만 + 연속 5회/누적 100 EUR 이하; TRA 250 EUR 이하 + 매입사 사기율 0.06% 미만 + Fraud score 15 미만; MIT/Recurring 선행 CIT 존재. 소프트 거절 시 SOFT_DECLINE_SCA_REQUIRED 폴백."
+  }
+]

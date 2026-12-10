@@ -1,6 +1,6 @@
 {
   "title": "OKF Benchmark KB (NovaPay)",
-  "description": "30-concept synthetic engineering knowledge base used in the v2 36-run Notion MCP benchmark.",
+  "description": "45-concept realistic engineering knowledge base (Korean/English mixed, tables, CLI runbooks, conflicting draft/stable policies, stale dates, empty-status stubs, and deprecated history).",
   "notion_database_url": "https://www.notion.so/example/okf-benchmark-kb",
   "concepts": [
     {
@@ -9,7 +9,11 @@
       "type": "runbook",
       "status": "stable",
       "description": "Exponential backoff retry schedule (5 attempts) and dead-letter replay procedure for merchant webhooks.",
-      "tags": ["webhooks", "payments", "reliability"],
+      "tags": [
+        "webhooks",
+        "payments",
+        "reliability"
+      ],
       "body": "## Policy\n\nOutbound merchant webhooks use exponential backoff with **5 retries**: `10s`, `1m`, `5m`, `30m`, `2h`.\nHTTP `2xx` within 5 seconds counts as delivered.\n\n## Dead-Letter Handling\n\nAfter 5 consecutive failures, the event moves to the `webhook_dead_letter` queue and triggers an alert in `#pay-alerts`.\nOn-call engineers replay events manually using `replay-webhook --id <event_id>` after confirming the merchant endpoint is healthy."
     },
     {
@@ -18,8 +22,14 @@
       "type": "concept",
       "status": "stable",
       "description": "JWT access token (15m) and rotating refresh token (14d) lifecycle and compromise policy.",
-      "tags": ["auth", "security"],
-      "related": ["token-revocation-runbook", "api-rate-limits"],
+      "tags": [
+        "auth",
+        "security"
+      ],
+      "related": [
+        "token-revocation-runbook",
+        "api-rate-limits"
+      ],
       "body": "## Token Lifecycle\n\n- **Access Token (JWT)**: 15-minute TTL, signed with RS256.\n- **Refresh Token**: 14-day TTL, opaque token stored hashed in PostgreSQL with strict rotation on every refresh.\n- Reusing an already rotated refresh token triggers automatic session family revocation.\n\n## Compromise Response\n\nWhen token leakage is suspected, follow the token revocation runbook immediately and verify WAF rate-limit blocks for brute-force 401 spikes."
     },
     {
@@ -28,8 +38,15 @@
       "type": "runbook",
       "status": "stable",
       "description": "Step-by-step incident procedure to revoke compromised NovaPay access and refresh tokens via CLI and Redis.",
-      "tags": ["auth", "security", "incident"],
-      "related": ["auth-token-policy", "api-rate-limits"],
+      "tags": [
+        "auth",
+        "security",
+        "incident"
+      ],
+      "related": [
+        "auth-token-policy",
+        "api-rate-limits"
+      ],
       "body": "## Immediate Steps\n\n1. Run `novapay-cli revoke-family --user <uid>` to invalidate the entire refresh token family in PostgreSQL.\n2. Push active access token JTIs into the Redis `revoked_jti` set with a 15-minute TTL (matching max access token lifetime).\n3. Audit recent 401/403 spikes against WAF auto-block thresholds in API Rate Limits.\n4. Notify the merchant security contact if an API credential was involved."
     },
     {
@@ -38,8 +55,15 @@
       "type": "reference",
       "status": "stable",
       "description": "Per-key API request quotas (600 req/min) and WAF 15-minute auto-block rule for 401 auth spikes.",
-      "tags": ["api", "security", "waf"],
-      "related": ["waf-unblock-runbook", "auth-token-policy"],
+      "tags": [
+        "api",
+        "security",
+        "waf"
+      ],
+      "related": [
+        "waf-unblock-runbook",
+        "auth-token-policy"
+      ],
       "body": "## Standard Quotas\n\n- **Standard API Key**: 600 requests/minute per key (burst 100/sec).\n- **Webhook Replay API**: 30 requests/minute per merchant.\n\n## Security Auto-Block\n\nIf a client IP generates more than **20 HTTP 401 responses within 1 minute**, the edge WAF automatically blocks the IP for **15 minutes** (returning HTTP 429)."
     },
     {
@@ -48,7 +72,10 @@
       "type": "concept",
       "status": "deprecated",
       "description": "[DEPRECATED] Former nightly 02:00 KST batch refund processor with 72-hour SLA; replaced by realtime-refund-engine.",
-      "tags": ["refunds", "legacy"],
+      "tags": [
+        "refunds",
+        "legacy"
+      ],
       "body": "## Deprecated Notice\n\n**Deprecated as of 2025-09-30.** Replaced by Realtime Refund Engine (`realtime-refund-engine`).\n\n## Historical Behavior\n\nPreviously, refunds were queued in PostgreSQL and processed once daily at 02:00 KST via a cron batch job with a 72-hour SLA. Do not reference this workflow for current operations."
     },
     {
@@ -57,8 +84,14 @@
       "type": "decision",
       "status": "stable",
       "description": "Current Kafka-based real-time refund architecture with 5-minute card and 2-hour bank refund SLAs.",
-      "tags": ["refunds", "kafka", "architecture"],
-      "related": ["settlement-sla-metric"],
+      "tags": [
+        "refunds",
+        "kafka",
+        "architecture"
+      ],
+      "related": [
+        "settlement-sla-metric"
+      ],
       "body": "## Decision\n\nSince October 2025, NovaPay processes refunds through an event-driven Kafka pipeline (`refund.requested` -> `refund.settled`) instead of nightly batches.\n\n## Current SLA\n\n- **Card authorization cancellation**: within **5 minutes**\n- **Bank account refund transfer**: within **2 hours**\n- Tracked against the 99.5% monthly compliance target defined in Settlement SLA Metric."
     },
     {
@@ -67,7 +100,11 @@
       "type": "metric",
       "status": "stable",
       "description": "Monthly 99.5% SLA attainment KPI for real-time refunds and merchant settlement payouts.",
-      "tags": ["metrics", "refunds", "settlement"],
+      "tags": [
+        "metrics",
+        "refunds",
+        "settlement"
+      ],
       "body": "## Definition\n\nMeasures the percentage of refund and merchant payout events completed within their promised SLA window per calendar month.\n\n- **Target**: >= 99.5% monthly attainment\n- **Alert threshold**: < 99.0% over any rolling 24-hour window\n- **Data source**: `analytics.settlement_sla_daily` in BigQuery."
     },
     {
@@ -76,7 +113,10 @@
       "type": "concept",
       "status": "stable",
       "description": "Canonical payment lifecycle states from CREATED through SETTLED and terminal failure transitions.",
-      "tags": ["payments", "core"],
+      "tags": [
+        "payments",
+        "core"
+      ],
       "body": "## States\n\n`CREATED` -> `AUTHORIZED` -> `CAPTURED` -> `SETTLED`.\nTerminal failure states: `EXPIRED` (after 30 minutes without authorization), `VOIDED`, `FAILED`.\nPartial captures are allowed once per authorization within 7 days."
     },
     {
@@ -85,7 +125,10 @@
       "type": "reference",
       "status": "stable",
       "description": "UUIDv4 Idempotency-Key header contract with 24-hour Redis deduplication and payload hash check.",
-      "tags": ["api", "payments"],
+      "tags": [
+        "api",
+        "payments"
+      ],
       "body": "## Spec\n\nAll mutating POST endpoints require an `Idempotency-Key` header (UUIDv4).\nKeys are cached in Redis for **24 hours** with request payload SHA-256 hash verification.\nReusing a key with a different payload returns HTTP `409 Conflict`."
     },
     {
@@ -94,8 +137,14 @@
       "type": "concept",
       "status": "stable",
       "description": "Vault-based card PAN tokenization using AES-256-GCM envelope encryption and opaque tok_card_* tokens.",
-      "tags": ["security", "pci", "payments"],
-      "related": ["pci-dss-scope"],
+      "tags": [
+        "security",
+        "pci",
+        "payments"
+      ],
+      "related": [
+        "pci-dss-scope"
+      ],
       "body": "## Overview\n\nRaw PAN numbers never enter NovaPay core services. The isolated Vault service exchanges PAN + expiry for an opaque `tok_card_*` token using AES-256-GCM envelope encryption backed by Cloud KMS."
     },
     {
@@ -104,7 +153,11 @@
       "type": "reference",
       "status": "stable",
       "description": "Network and service boundary defining which NovaPay components fall inside PCI-DSS CDE scope.",
-      "tags": ["security", "pci", "compliance"],
+      "tags": [
+        "security",
+        "pci",
+        "compliance"
+      ],
       "body": "## Scope Boundary\n\nOnly the `vault-svc` VPC and HSM-backed KMS keys fall inside the PCI-DSS Cardholder Data Environment (CDE). Core API, Kafka brokers, and analytics warehouses store only tokenized references."
     },
     {
@@ -113,7 +166,11 @@
       "type": "runbook",
       "status": "stable",
       "description": "Primary PostgreSQL failover steps to promote the synchronous standby in ap-northeast-2b.",
-      "tags": ["database", "infra", "incident"],
+      "tags": [
+        "database",
+        "infra",
+        "incident"
+      ],
       "body": "## Procedure\n\n1. Confirm primary PostgreSQL unavailability across 3 consecutive health checks (30s).\n2. Promote the synchronous standby in `ap-northeast-2b` via `pg-failover --promote`.\n3. Update PgBouncer upstream config and verify write latency < 20ms.\n4. Post incident timeline in `#infra-incidents`."
     },
     {
@@ -122,7 +179,11 @@
       "type": "metric",
       "status": "stable",
       "description": "Real-time transaction fraud score bands for auto-approve, 3DS step-up, and auto-decline.",
-      "tags": ["fraud", "payments", "ml"],
+      "tags": [
+        "fraud",
+        "payments",
+        "ml"
+      ],
       "body": "## Thresholds\n\n- `0 - 49`: Auto-approve\n- `50 - 79`: Step-up 3DS authentication required\n- `80 - 100`: Auto-decline and log to `fraud_review_queue`\n\nModel weights are retrained weekly on chargeback labels."
     },
     {
@@ -131,7 +192,10 @@
       "type": "concept",
       "status": "draft",
       "description": "[DRAFT] Proposed automated OCR KYC verification workflow for small merchant onboarding.",
-      "tags": ["onboarding", "kyc"],
+      "tags": [
+        "onboarding",
+        "kyc"
+      ],
       "body": "## Draft Notes\n\nProposed automated KYC document verification flow for small merchants using OCR + business registry API. Still awaiting legal sign-off on retention period."
     },
     {
@@ -140,7 +204,10 @@
       "type": "reference",
       "status": "deprecated",
       "description": "[DEPRECATED] Retired static X-Nova-Key v1 authentication scheme replaced by auth-token-policy.",
-      "tags": ["auth", "legacy"],
+      "tags": [
+        "auth",
+        "legacy"
+      ],
       "body": "## Deprecated Notice\n\n**Deprecated as of 2025-06-01.** Static long-lived `X-Nova-Key` headers were retired in favor of short-lived JWT access tokens (`auth-token-policy`). Do not issue v1 keys."
     },
     {
@@ -149,8 +216,15 @@
       "type": "runbook",
       "status": "stable",
       "description": "Procedure to lift an edge WAF 401 auto-block via #sec-ops approval and waf-unblock CLI within 10 minutes.",
-      "tags": ["waf", "security", "incident"],
-      "related": ["api-rate-limits", "token-revocation-runbook"],
+      "tags": [
+        "waf",
+        "security",
+        "incident"
+      ],
+      "related": [
+        "api-rate-limits",
+        "token-revocation-runbook"
+      ],
       "body": "## Unblock Procedure\n\nWhen a legitimate merchant IP is auto-blocked by the edge WAF after 401 auth spikes:\n\n1. Verify the merchant has rotated compromised credentials via Token Revocation Runbook.\n2. Open a security ticket in Jira (`SEC-*`) with source IP and incident summary.\n3. Post in `#sec-ops` and run `waf-unblock --ip <addr> --ticket <JIRA>` after security on-call approval.\n4. Edge WAF removes the IP block within **10 minutes** (temporary 24-hour whitelist optional)."
     },
     {
@@ -159,7 +233,11 @@
       "type": "concept",
       "status": "deprecated",
       "description": "[DEPRECATED] Former weekly Tuesday 04:00 KST settlement cron with 5-business-day turnaround.",
-      "tags": ["settlement", "refunds", "legacy"],
+      "tags": [
+        "settlement",
+        "refunds",
+        "legacy"
+      ],
       "body": "## Deprecated Notice\n\n**Deprecated as of 2025-09-30.** Replaced by Realtime Refund Engine (`realtime-refund-engine`) and daily merchant payout cycles.\n\n## Historical Behavior\n\nNovaPay previously ran a weekly Tuesday 04:00 KST settlement cron job covering both refunds and payouts with a 5-business-day turnaround. Do not use for current SLA reporting."
     },
     {
@@ -168,7 +246,10 @@
       "type": "runbook",
       "status": "stable",
       "description": "End-to-end chargeback dispute handling, balance freeze, and 7-day merchant evidence submission flow.",
-      "tags": ["disputes", "payments"],
+      "tags": [
+        "disputes",
+        "payments"
+      ],
       "body": "## Dispute Lifecycle\n\n1. Card network sends chargeback webhook (`dispute.opened`).\n2. NovaPay freezes the disputed amount from merchant pending balance.\n3. Merchant uploads evidence within **7 calendar days** via Portal or API.\n4. Representment decision typically resolves within 30-45 days."
     },
     {
@@ -177,7 +258,10 @@
       "type": "reference",
       "status": "stable",
       "description": "Merchant settlement payout schedule (T+2 standard, T+1 enterprise) and 10,000 KRW minimum threshold.",
-      "tags": ["settlement", "payments"],
+      "tags": [
+        "settlement",
+        "payments"
+      ],
       "body": "## Payout Cadence\n\n- **Standard merchants**: T+2 business days at 10:00 KST.\n- **Enterprise merchants**: T+1 business day at 09:00 KST.\n- Minimum payout threshold is 10,000 KRW; balances below threshold roll over to the next business day."
     },
     {
@@ -186,7 +270,10 @@
       "type": "reference",
       "status": "stable",
       "description": "HMAC-SHA256 webhook signature header verification and 5-minute timestamp tolerance rule.",
-      "tags": ["webhooks", "security"],
+      "tags": [
+        "webhooks",
+        "security"
+      ],
       "body": "## Verification\n\nEvery NovaPay webhook includes `X-Nova-Signature` (`t=<unix_ts>,v1=<hmac_sha256>`).\nMerchants must verify the HMAC-SHA256 signature using their webhook signing secret and reject timestamps older than **5 minutes** to prevent replay attacks."
     },
     {
@@ -195,7 +282,10 @@
       "type": "reference",
       "status": "stable",
       "description": "Granular OAuth 2.0 scope definitions for NovaPay API clients and quarterly least-privilege audit policy.",
-      "tags": ["auth", "api"],
+      "tags": [
+        "auth",
+        "api"
+      ],
       "body": "## Scopes\n\nOAuth 2.0 client credentials support granular scopes: `payments:read`, `payments:write`, `refunds:write`, `webhooks:manage`, `settlements:read`.\nProduction keys follow least-privilege assignment and are audited quarterly."
     },
     {
@@ -204,7 +294,10 @@
       "type": "decision",
       "status": "stable",
       "description": "Policy on NovaPay refund processing fee waivers vs non-refundable card network interchange fees.",
-      "tags": ["refunds", "payments"],
+      "tags": [
+        "refunds",
+        "payments"
+      ],
       "body": "## Fee Rule\n\nFor full or partial card refunds initiated within 30 days, NovaPay waives the refund processing fee, while original acquiring interchange fees are non-refundable per card network rules."
     },
     {
@@ -213,7 +306,11 @@
       "type": "decision",
       "status": "stable",
       "description": "Kafka 32-partition strategy keyed by merchant_id for ordered payment and refund event processing.",
-      "tags": ["kafka", "architecture", "infra"],
+      "tags": [
+        "kafka",
+        "architecture",
+        "infra"
+      ],
       "body": "## Partitioning\n\nPayment and refund Kafka topics (`payment.events`, `refund.requested`) use **32 partitions** keyed by `merchant_id` to preserve per-merchant ordering while scaling horizontally across consumer groups."
     },
     {
@@ -222,7 +319,10 @@
       "type": "reference",
       "status": "stable",
       "description": "3-shard Redis cluster sizing and volatile-ttl eviction settings for idempotency keys and revoked JTIs.",
-      "tags": ["redis", "infra"],
+      "tags": [
+        "redis",
+        "infra"
+      ],
       "body": "## Topology\n\nProduction Redis runs a 3-shard cluster (3 primaries + 3 replicas) in `ap-northeast-2`, storing idempotency keys (24h TTL) and `revoked_jti` entries (15m TTL) with `volatile-ttl` eviction policy."
     },
     {
@@ -231,7 +331,10 @@
       "type": "decision",
       "status": "stable",
       "description": "Date-based API versioning header policy with 18-month backward compatibility window.",
-      "tags": ["api", "versioning"],
+      "tags": [
+        "api",
+        "versioning"
+      ],
       "body": "## Versioning\n\nNovaPay REST API uses date-based headers (`Nova-Version: 2026-01-01`). Breaking changes are introduced only in new dated versions; older versions remain supported for **18 months** after deprecation notice."
     },
     {
@@ -240,7 +343,11 @@
       "type": "concept",
       "status": "stable",
       "description": "Fiat multi-currency FX conversion rules (KRW, USD, JPY, EUR) with 0.8% spread and 15-minute checkout lock.",
-      "tags": ["fx", "settlement", "payments"],
+      "tags": [
+        "fx",
+        "settlement",
+        "payments"
+      ],
       "body": "## Supported Fiat Currencies\n\nNovaPay supports fiat multi-currency settlement in **KRW, USD, JPY, and EUR** using real-time interbank FX rates plus a 0.8% spread. Cross-border FX locks for 15 minutes during checkout."
     },
     {
@@ -249,7 +356,10 @@
       "type": "runbook",
       "status": "draft",
       "description": "[DRAFT] Automated daily 3-way settlement reconciliation job between ledger, acquirer, and bank files.",
-      "tags": ["settlement", "infra"],
+      "tags": [
+        "settlement",
+        "infra"
+      ],
       "body": "## Draft Notes\n\nProposed automated 3-way reconciliation job comparing NovaPay ledger, card acquirer files, and bank statements every morning at 07:00 KST. Pending finance ops review."
     },
     {
@@ -258,7 +368,10 @@
       "type": "concept",
       "status": "draft",
       "description": "[DRAFT] Proposed 24/7 instant merchant payout beta with 0.35% surcharge, pending launch approval.",
-      "tags": ["settlement", "payments"],
+      "tags": [
+        "settlement",
+        "payments"
+      ],
       "body": "## Draft Notes\n\nBeta proposal for instant 24/7 merchant payouts via Faster Payments rails with a 0.35% instant-settlement surcharge. Not yet approved for production launch."
     },
     {
@@ -267,7 +380,10 @@
       "type": "reference",
       "status": "deprecated",
       "description": "[DEPRECATED] Retired v1 XML webhook format without HMAC signatures; replaced by signed JSON webhooks.",
-      "tags": ["webhooks", "legacy"],
+      "tags": [
+        "webhooks",
+        "legacy"
+      ],
       "body": "## Deprecated Notice\n\n**Deprecated as of 2024-12-31.** Legacy XML webhook format (`v1/xml`) without HMAC signatures was retired in favor of JSON webhooks (`webhook-retry-policy` and `webhook-signature-verify`)."
     },
     {
@@ -276,8 +392,290 @@
       "type": "concept",
       "status": "deprecated",
       "description": "[DEPRECATED] Sunset 3D Secure 1.0 redirect authentication flow replaced by 3DS 2.2.",
-      "tags": ["fraud", "security", "legacy"],
+      "tags": [
+        "fraud",
+        "security",
+        "legacy"
+      ],
       "body": "## Deprecated Notice\n\n**Deprecated as of 2024-06-30.** 3D Secure 1.0 redirect flow was sunset globally and replaced by 3DS 2.2 challenge flow triggered via Fraud Score Thresholds."
+    },
+    {
+      "slug": "merchant-fee-schedule",
+      "title": "Merchant Fee Schedule (2025-2026)",
+      "type": "reference",
+      "status": "stable",
+      "description": "Current merchant acquiring and settlement fee tiers across domestic cards, cross-border cards, and bank transfers.",
+      "tags": [
+        "fees",
+        "payments",
+        "settlement"
+      ],
+      "resource": "https://github.com/novapay/billing-config/blob/main/fees/2025_schedule.yaml",
+      "sources": [
+        "concepts/merchant-payout-schedule",
+        "concepts/currency-fx-conversion"
+      ],
+      "stale_after": "2026-06-30",
+      "related": [
+        "merchant-payout-schedule",
+        "currency-fx-conversion"
+      ],
+      "body": "## Effective Fee Schedule\n\nEffective since **2025-04-01** (supersedes `merchant-fee-schedule-2024`).\n\n| Merchant Tier | Domestic Card | Cross-Border Card | Bank Transfer / VA |\n|---|---:|---:|---:|\n| **Standard** (< 500M KRW/mo) | 2.40% + 100 KRW | 3.00% (+0.60% cross-border) | 1.10% (cap 3,000 KRW) |\n| **Enterprise** (>= 500M KRW/mo) | 1.85% + 0 KRW | 2.45% (+0.60% cross-border) | 0.75% (cap 2,000 KRW) |\n\n## Refund & Exception Rules\n\n- Full card refunds within 24 hours waive the acquiring fee; partial refunds do not refund the fixed 100 KRW fee.\n- Cross-border FX spread (0.8%) is billed separately per `currency-fx-conversion`.\n- Review note: `Stale After` was `2026-06-30`; confirm with Finance before quoting custom enterprise discounts."
+    },
+    {
+      "slug": "merchant-fee-schedule-2027-draft",
+      "title": "Merchant Fee Schedule 2027 Revision (Draft)",
+      "type": "decision",
+      "status": "draft",
+      "description": "[DRAFT] Proposed 2027 merchant fee reduction for card acquiring and cross-border surcharges, awaiting CFO sign-off.",
+      "tags": [
+        "fees",
+        "payments",
+        "settlement"
+      ],
+      "resource": "https://github.com/novapay/billing-config/pull/412",
+      "sources": [
+        "concepts/merchant-fee-schedule"
+      ],
+      "related": [
+        "merchant-payout-schedule"
+      ],
+      "body": "## Proposed 2027 Rates (UNVERIFIED DRAFT)\n\n**Not yet approved or effective.** Do not apply to live merchant quotes.\n\n- Proposed Standard domestic card: **2.20%** (down from 2.40%)\n- Proposed Enterprise domestic card: **1.70%** (down from 1.85%)\n- Proposed cross-border surcharge: **+0.45%** (down from +0.60%)\n- Target rollout: Q2 2027 pending card-network interchange renegotiation."
+    },
+    {
+      "slug": "merchant-fee-schedule-2024",
+      "title": "Legacy Merchant Fee Schedule (2024)",
+      "type": "reference",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Historical 2024 flat-rate merchant fee schedule replaced by merchant-fee-schedule on 2025-04-01.",
+      "tags": [
+        "fees",
+        "legacy",
+        "settlement"
+      ],
+      "body": "## Deprecated Notice\n\n**Deprecated on 2025-04-01.** Replaced by `merchant-fee-schedule` (tiered Standard/Enterprise pricing).\n\n## Historical 2024 Rates\n\n- All merchants paid a single flat domestic card fee of **2.90% + 150 KRW** regardless of monthly volume.\n- Cross-border surcharge was **+1.00%** flat.\n- Bank transfer fee was **1.50%** with no cap."
+    },
+    {
+      "slug": "cross-border-3ds-exceptions",
+      "title": "Cross-Border 3DS2 Exemption Rules",
+      "type": "reference",
+      "status": "stable",
+      "description": "PSD2 and card-network exemption thresholds allowing frictionless cross-border card checkout without 3DS2 challenge.",
+      "tags": [
+        "payments",
+        "fraud",
+        "compliance",
+        "fx"
+      ],
+      "resource": "https://github.com/novapay/checkout-risk/blob/main/rules/3ds_exemptions.yaml",
+      "sources": [
+        "concepts/fraud-score-threshold",
+        "concepts/currency-fx-conversion"
+      ],
+      "stale_after": "2027-03-31",
+      "related": [
+        "fraud-score-threshold",
+        "currency-fx-conversion"
+      ],
+      "body": "## 3DS2 Challenge Exemption Thresholds\n\nCross-border card transactions may request a **3DS2 frictionless exemption** only when all conditions below hold:\n\n| Exemption Type | Amount Limit | Risk / Velocity Condition |\n|---|---|---|\n| **Low-Value Exemption (LVE)** | **< 30 EUR** (or **< 50,000 KRW** equivalent) | Fraud score **< 25** (`fraud-score-threshold`) and <= 5 consecutive exempt txns or cumulative <= 100 EUR |\n| **Transaction Risk Analysis (TRA)** | **<= 250 EUR** | Acquirer fraud rate < 0.06% and fraud score **< 15** |\n| **Merchant-Initiated (MIT / Recurring)** | No fixed cap | Prior initial customer-authenticated CIT with stored network token |\n\n## Fallback Rule\n\nIf the issuer soft-declines (`status=SOFT_DECLINE_SCA_REQUIRED`), checkout automatically retries with mandatory 3DS2 challenge."
+    },
+    {
+      "slug": "virtual-account-deposit-flow",
+      "title": "가상계좌 입금 정산 흐름",
+      "type": "concept",
+      "status": "stable",
+      "description": "KFTC 오픈뱅킹 기반 가상계좌 발급, 입금 검증 에러 처리 및 정산 반영 흐름을 정의합니다.",
+      "tags": [
+        "payments",
+        "kftc",
+        "settlement"
+      ],
+      "resource": "https://github.com/novapay/va-service/tree/main/docs",
+      "sources": [
+        "concepts/payment-state-machine",
+        "concepts/merchant-payout-schedule"
+      ],
+      "stale_after": "2027-06-01",
+      "related": [
+        "payment-state-machine",
+        "merchant-payout-schedule"
+      ],
+      "body": "## 가상계좌 발급 및 만료\n\n- 주문 생성 시 KFTC 오픈뱅킹 API로 일회성 가상계좌를 발급하며 기본 만료 시간은 **72시간**입니다.\n- 입금 완료 시 결제 상태는 `CREATED` -> `CAPTURED` -> `SETTLED`로 전이됩니다.\n\n## 금액 불일치 및 예외 처리\n\n- 주문 금액과 입금 금액이 1원이라도 다르면 부분 입금을 허용하지 않고 **`ERR_VA_AMOUNT_MISMATCH`** 에러 코드로 입금을 거절(자동 반환)합니다.\n- 만료된 계좌로 입금 시도 시 `ERR_VA_EXPIRED`가 반환됩니다.\n- 야간 은행 점검 시간대 이체 지연 처리는 연관 문서 `kftc-maintenance-policy`를 따릅니다."
+    },
+    {
+      "slug": "kftc-maintenance-policy",
+      "title": "KFTC 은행 야간 점검 대응 정책",
+      "type": "reference",
+      "status": "stable",
+      "description": "국내 시중은행 및 금융결제원(KFTC) 야간 점검 시간대 이체/정산 지연 큐 처리 정책입니다.",
+      "tags": [
+        "kftc",
+        "settlement",
+        "reliability"
+      ],
+      "resource": "https://github.com/novapay/va-service/blob/main/config/maintenance_windows.yaml",
+      "sources": [
+        "concepts/virtual-account-deposit-flow"
+      ],
+      "stale_after": "2027-06-01",
+      "related": [
+        "merchant-payout-schedule"
+      ],
+      "body": "## 야간 점검 시간대\n\n- 금융결제원(KFTC) 및 주요 시중은행 정기 점검 시간: 매일 **23:50 ~ 00:15 KST** (매월 셋째 주 일요일은 **00:00 ~ 06:00 KST** 연장 점검).\n\n## 지연 큐 처리 및 경보\n\n- 점검 시간 중 발생하는 계좌 이체·환불·가상계좌 정산 요청은 실패 처리하지 않고 **`kftc_deferred_transfers`** 큐에 적재합니다.\n- 점검 종료 직후(`00:16 KST`) 워커가 초당 50건 제한(rate limit)으로 순차 재전송합니다.\n- 큐 적체 시간이 **4시간을 초과**하면 `#settlement-ops`에 P2 경보를 발송하고 온콜 엔지니어가 수동 배치(`kftc-drain --queue deferred`)를 검토합니다."
+    },
+    {
+      "slug": "chargeback-dispute-playbook",
+      "title": "Chargeback Dispute Playbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Operational workflow for card network chargeback evidence submission, reserve holds, and dispute escalation.",
+      "tags": [
+        "disputes",
+        "fraud",
+        "payments"
+      ],
+      "resource": "https://github.com/novapay/dispute-ops/blob/main/PLAYBOOK.md",
+      "sources": [
+        "concepts/fraud-score-threshold",
+        "concepts/merchant-payout-schedule"
+      ],
+      "stale_after": "2027-05-01",
+      "related": [
+        "fraud-score-threshold",
+        "merchant-payout-schedule"
+      ],
+      "body": "## Dispute Intake & SLA\n\n- Supported network reason codes: Visa `10.4` (Other Fraud - Card Absent), `13.1` (Merchandise Not Received), Mastercard `4837`.\n- Merchants must upload compelling evidence (delivery receipt, AVS/3DS log, IP match) within **7 business days**.\n\n## Reserve Hold & Escalation\n\n- If a merchant's monthly chargeback ratio exceeds **0.9%**, Risk Ops applies an automatic **15% rolling reserve hold** for 90 days.\n- Escalate high-value disputes (>= 5,000,000 KRW) in `#risk-disputes` and run `dispute-cli submit --case <id> --bundle <zip>`."
+    },
+    {
+      "slug": "settlement-reconciliation-runbook",
+      "title": "Daily Settlement Reconciliation Runbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Daily ledger-to-PG reconciliation schedule, auto-adjustment tolerance, and mismatch escalation CLI.",
+      "tags": [
+        "settlement",
+        "refunds",
+        "incident"
+      ],
+      "resource": "https://github.com/novapay/ledger-reconciler",
+      "sources": [
+        "concepts/realtime-refund-engine",
+        "concepts/settlement-sla-metric"
+      ],
+      "stale_after": "2027-06-01",
+      "related": [
+        "realtime-refund-engine",
+        "settlement-sla-metric"
+      ],
+      "body": "## Daily Job\n\n- Runs daily at **06:00 KST** comparing NovaPay internal ledger against PG clearing files.\n- Rounding differences **<= 100 KRW** per merchant batch are auto-adjusted into `fx_rounding_gl`.\n- Differences **> 100 KRW** trigger a PagerDuty **P2** alert and block that merchant's T+1/T+2 payout until cleared.\n\n## Manual Investigation\n\n```bash\nreconcile-ledger --date YYYY-MM-DD --dry-run\nreconcile-ledger --date YYYY-MM-DD --apply --ticket FIN-123\n```"
+    },
+    {
+      "slug": "pg-circuit-breaker-decision",
+      "title": "PG Failover Circuit Breaker",
+      "type": "decision",
+      "status": "stable",
+      "description": "Automatic upstream PG circuit-breaker thresholds and traffic failover policy between Primary PG-A and Secondary PG-B.",
+      "tags": [
+        "payments",
+        "reliability",
+        "architecture"
+      ],
+      "resource": "https://github.com/novapay/pg-router/blob/main/config/circuit_breaker.yaml",
+      "sources": [
+        "concepts/payment-state-machine"
+      ],
+      "stale_after": "2027-08-01",
+      "related": [
+        "payment-state-machine"
+      ],
+      "body": "## Circuit Breaker Rules\n\n- **Open condition**: Upstream 5xx or timeout (> 4s) rate **>= 5%** over a rolling **60-second** window (minimum 200 requests).\n- **Failover**: Routes 100% of new card authorizations from Primary `PG-A` to Secondary `PG-B` within 3 seconds.\n- **Half-open recovery**: After **30 seconds**, sends **10%** canary traffic back to `PG-A`; closes circuit after 2 consecutive healthy minutes."
+    },
+    {
+      "slug": "incident-severity-matrix",
+      "title": "Incident Severity Matrix",
+      "type": "reference",
+      "status": "stable",
+      "description": "SEV0-SEV3 severity classification, response time SLAs, communication cadence, and postmortem deadlines.",
+      "tags": [
+        "incident",
+        "reliability",
+        "compliance"
+      ],
+      "stale_after": "2027-06-01",
+      "body": "## Severity Levels\n\n| Level | Impact | Ack SLA | Status Update | Postmortem |\n|---|---|---|---|---|\n| **SEV0** | Total payment outage or PCI breach | **5 min** | Every 15 min | Mandatory within 48h |\n| **SEV1** | Major degradation (> 5% failure) or refund SLA breach | **15 min** | Every 30 min | Mandatory within 48h |\n| **SEV2** | Single merchant / reconciliation > 100 KRW mismatch | **1 hour** | Every 2 hours | Within 5 business days |\n| **SEV3** | Non-urgent bug or internal tooling issue | Next business day | As needed | Optional |"
+    },
+    {
+      "slug": "key-rotation-runbook",
+      "title": "KMS Data Encryption Key Rotation Runbook",
+      "type": "runbook",
+      "status": "stable",
+      "description": "Quarterly Cloud KMS DEK rotation procedure and dual-decrypt grace window for vault-svc.",
+      "tags": [
+        "security",
+        "pci",
+        "infra"
+      ],
+      "resource": "https://github.com/novapay/vault-svc/blob/main/runbooks/kms-rotation.md",
+      "sources": [
+        "concepts/card-tokenization",
+        "concepts/pci-dss-scope"
+      ],
+      "stale_after": "2027-04-01",
+      "related": [
+        "card-tokenization",
+        "pci-dss-scope"
+      ],
+      "body": "## Quarterly Rotation Procedure\n\n- Data Encryption Keys (DEKs) inside `vault-svc` rotate every **90 days** via Cloud KMS.\n- Execute `kms-rotate --service vault-svc --verify` during low-traffic hours (03:00-05:00 KST).\n- Previous key version stays enabled in **dual-decrypt mode for 48 hours** while background re-encryption completes, then transitions to `DISABLED`."
+    },
+    {
+      "slug": "glossary-payment-terms",
+      "title": "NovaPay Payment Glossary",
+      "type": "glossary",
+      "status": "stable",
+      "description": "Canonical definitions for core payment, risk, and settlement acronyms used across NovaPay engineering docs.",
+      "tags": [
+        "glossary",
+        "core",
+        "payments"
+      ],
+      "body": "## Core Terms\n\n- **ARN (Acquirer Reference Number)**: 23-digit unique trace ID assigned to a settled card transaction or refund.\n- **CDE (Cardholder Data Environment)**: Isolated network zone storing or processing raw PAN (`vault-svc` only).\n- **JTI (JWT ID)**: Unique token identifier stored in Redis `revoked_jti` upon emergency revocation.\n- **MIT (Merchant-Initiated Transaction)**: Recurring or scheduled charge initiated without live cardholder interaction after initial CIT.\n- **Reserve Hold**: Percentage of merchant settlement funds temporarily withheld to cover elevated chargeback risk."
+    },
+    {
+      "slug": "sandbox-test-cards",
+      "title": "Sandbox Test Card Numbers",
+      "type": "reference",
+      "status": "stable",
+      "description": "Deterministic test card PANs for simulating approvals, declines, 3DS2 challenges, and timeouts in sandbox.",
+      "tags": [
+        "api",
+        "payments"
+      ],
+      "body": "## Sandbox Test PANs\n\n| Scenario | Test PAN | Expected Result |\n|---|---|---|\n| Standard Approve | `4242-0000-0000-0001` | `CAPTURED` |\n| Insufficient Funds | `4242-0000-0000-0051` | `FAILED` (`ERR_INSUFFICIENT_FUNDS`) |\n| 3DS2 Challenge Required | `4242-0000-0000-0302` | `3DS_CHALLENGE` |\n| Upstream PG Timeout | `4242-0000-0000-0504` | HTTP `504` after 4s |"
+    },
+    {
+      "slug": "legacy-pg-soap-bridge",
+      "title": "Legacy PG SOAP XML Bridge",
+      "type": "reference",
+      "status": "deprecated",
+      "description": "[DEPRECATED] Retired 2024 SOAP XML integration bridge for Bank-X, replaced by REST ISO-20022 gateway.",
+      "tags": [
+        "legacy",
+        "api",
+        "infra"
+      ],
+      "body": "## Deprecated Notice\n\n**Decommissioned on 2024-11-15.** Replaced by the REST/JSON ISO-20022 gateway in `pg-router`.\n\nHistorical endpoint `https://soap.bankx.internal/v1` is permanently shut down."
+    },
+    {
+      "slug": "apple-pay-integration-stub",
+      "title": "Apple Pay Integration Notes",
+      "type": "concept",
+      "status": "",
+      "description": "Unfinished engineering notes from initial Apple Pay merchant certificate scoping.",
+      "tags": [
+        "payments",
+        "onboarding"
+      ],
+      "body": "## Raw Notes (WIP)\n\n- Need Apple Merchant ID cert renewal automation (expires every 25 months)\n- Check whether `vault-svc` decrypts PKPaymentToken or edge proxy handles it\n- TODO: confirm KRW domestic card network support with PM"
     }
   ]
 }

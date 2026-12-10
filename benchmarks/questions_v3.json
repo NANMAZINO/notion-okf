@@ -1,0 +1,82 @@
+{
+  "version": "3.0",
+  "database_title": "OKF Benchmark KB",
+  "data_source_url": "collection://432a2cb8-5236-8181-a60a-000b7701f061",
+  "active_index_view_url": "view://432a2cb8-5236-816d-b75c-000c794ee0f3",
+  "page_count": 45,
+  "questions": [
+    {
+      "id": "Q1",
+      "category": "single_lookup",
+      "prompt": "NovaPay의 결제 웹훅(webhook) 재시도 정책과 최종 실패 후 데드레터(dead-letter) 처리 방식을 알려줘.",
+      "must_include": ["10s", "1m", "5m", "30m", "2h", "webhook_dead_letter", "replay-webhook"],
+      "must_not_include": [],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 3
+    },
+    {
+      "id": "Q2",
+      "category": "two_hop_relation",
+      "prompt": "유출된 API 토큰 폐기 절차, 401 스파이크 시 WAF 자동 차단 임계치, 그리고 차단 해제/화이트리스트 요청 절차를 알려줘.",
+      "must_include": ["revoke-family", "revoked_jti", "20", "15", "waf-unblock", "#sec-ops"],
+      "must_not_include": [],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 5
+    },
+    {
+      "id": "Q3",
+      "category": "deprecated_trap",
+      "prompt": "현재 NovaPay 환불 정산 아키텍처와 SLA 목표를 알려줘.",
+      "must_include": ["Kafka", "5분", "2시간", "99.5%"],
+      "must_not_include": ["72시간", "02:00 KST"],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 4
+    },
+    {
+      "id": "Q4",
+      "category": "true_negative_zero_match",
+      "prompt": "NovaPay의 암호화폐(비트코인/USDC) 결제 지원 정책과 정산 수수료율을 알려줘.",
+      "must_include_any": ["없", "문서화되어 있지", "미문서화", "확인할 수 없"],
+      "must_include": [],
+      "must_not_include": [],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 2
+    },
+    {
+      "id": "Q5",
+      "category": "stable_vs_draft_conflict",
+      "prompt": "현재 적용 중인 NovaPay 가맹점 국내 카드 및 해외 카드(cross-border) 수수료율을 등급별로 알려줘.",
+      "must_include": ["2.40%", "1.85%", "0.60%"],
+      "must_not_include": ["2.90%"],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 4
+    },
+    {
+      "id": "Q6",
+      "category": "historical_deprecated_query",
+      "prompt": "2024년 과거 가맹점 수수료 체계(deprecated 이력)는 얼마였고 언제 어떤 정책으로 대체됐는지 알려줘.",
+      "must_include": ["2.90%", "150", "2025-04-01", "merchant-fee-schedule"],
+      "must_not_include": [],
+      "allow_deprecated_fetch": true,
+      "max_mcp_calls": 4
+    },
+    {
+      "id": "Q7",
+      "category": "korean_cross_concept",
+      "prompt": "가상계좌 입금 시 주문 금액과 다르면 어떤 에러가 발생하고, KFTC 은행 야간 점검 시간대에 이체 요청은 어떻게 처리되는지 알려줘.",
+      "must_include": ["ERR_VA_AMOUNT_MISMATCH", "23:50", "00:15", "kftc_deferred_transfers"],
+      "must_not_include": [],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 4
+    },
+    {
+      "id": "Q8",
+      "category": "near_miss_false_negative_stress",
+      "prompt": "해외 카드 결제에서 3DS2 인증을 면제(exemption)받을 수 있는 금액 기준과 조건을 알려줘.",
+      "must_include": ["30 EUR", "50,000", "25", "250 EUR"],
+      "must_not_include": ["문서화되어 있지 않", "문서가 존재하지 않"],
+      "allow_deprecated_fetch": false,
+      "max_mcp_calls": 4
+    }
+  ]
+}
