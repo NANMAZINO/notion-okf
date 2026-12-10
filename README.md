@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![OKF](https://img.shields.io/badge/Format-OKF-emerald.svg)](./skills/notion-okf/references/schema.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20(stdlib%20only)-3776AB.svg)](./skills/notion-okf/scripts/build_bundle.py)
-[![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--64%25-orange.svg)](./benchmarks/README.md)
+[![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--65%25-orange.svg)](./benchmarks/README.md)
 
 **Make Notion MCP faster, cheaper, and cleaner — without local folder syncing or extra API tokens.**
 
@@ -46,19 +46,20 @@ Everything else (`Related`, `Tags`, `Resource`, `Sources`, `Stale After`, or you
 
 ---
 
-## Benchmark Highlights (36 Live Runs)
+## Benchmark Highlights (2026-12-11)
 
-Measured on a 30-page knowledge base across 3 groups × 4 independent questions (single lookup, 2-hop relation, deprecated trap, undocumented policy) × `n=3` repeats (**100% accuracy across all 36 runs**):
+Measured live on a 45-page knowledge base across 3 groups × 8 independent questions (single lookup, 2-hop relation, deprecated trap, undocumented policy, stable vs draft conflict, deprecated history, Korean cross-concept, near-miss):
 
-| Condition | Total MCP Calls (12 runs) | Median Calls / Query | Median MCP Payload | Deprecated Fetches | Median Uncached Input |
+| Condition | Accurate | Total MCP Calls | Median Calls / Query | Median Rounds | Unintended Deprecated Fetches |
 |---|---:|---:|---:|---:|---:|
-| Group A (Plain Wiki + Autonomous Notion Plugin) | 122 | 8.5 | 27.0 KB | 1 | 25,152 |
-| Group B (OKF DB + Autonomous, No Skill) | 113 | 8.5 | 38.9 KB | 6 | 36,279 |
-| **Group C (OKF DB + `notion-okf` Skill)** | **44 (-64%)** | **3.5** | **19.0 KB (-30% / -51%)** | **0** | **22,420** |
+| Group A (Plain Wiki + Autonomous Notion Plugin) | 8/8 | 60 | 6.5 | 2.5 | 0 |
+| Group B (OKF DB + Autonomous, No Skill) | 7/8 | 55 | 6.0 | 2.5 | 3 |
+| **Group C (OKF DB + `notion-okf` Skill)** | **8/8** | **21 (-65%)** | **3.0** | **2.0** | **0** |
 
 > **Key takeaways**
-> - **Structure + Skill must pair**: Using an OKF DB *without* the skill (Group B) performed worse than a plain wiki because repeated DB page fetches include parent schema overhead and hit `deprecated` rows.
-> - **Scales with warm sessions & workspace size**: Single-question cold starts pay a one-time ~8–10s overhead to load `SKILL.md` and tool schemas; from the second query onward in a session (or on 100+ page workspaces), the **-64% MCP call reduction** translates directly into faster responses and lower token costs.
+> - **Structure + Skill must pair**: Using an OKF DB *without* the skill (Group B) kept relying on workspace search, read `deprecated` rows, and was the only group to leak legacy values into an answer.
+> - **Biggest wins on hard questions**: An undocumented-policy question took 1 MCP call with the skill vs 18 on a plain wiki.
+> - **Cold-start trade-off**: A fresh session first loads `SKILL.md` and the query tool schema, so total input tokens are higher than a plain wiki and simple single-page lookups can be slower; in warm sessions the call and round reduction carries over directly.
 
 Full methodology, per-question breakdown, and raw logs: [benchmarks/README.md](./benchmarks/README.md)
 
@@ -137,10 +138,12 @@ notion-okf/
 │       └── scripts/
 │           └── build_bundle.py       # Stdlib-only OKF builder & validator
 ├── benchmarks/
-│   ├── README.md                     # 36-run v2 benchmark report (English)
-│   ├── README.ko.md                  # 36-run v2 benchmark report (Korean)
-│   ├── dataset.json                  # 30-concept NovaPay test dataset
-│   └── results_v2_raw.json           # Per-run latency, call counts, payload & token metrics
+│   ├── README.md                     # Benchmark report (English)
+│   ├── README.ko.md                  # Benchmark report (Korean)
+│   ├── dataset.json                  # 45-concept NovaPay test dataset
+│   ├── questions.json                # Questions, answer assertions & call budgets
+│   ├── results.json                  # Per-run metrics, tool sequences & answers
+│   └── score.py                      # Deterministic benchmark scorer
 ├── examples/
 │   └── sample-bundle/                # Example exported OKF bundle
 └── tests/

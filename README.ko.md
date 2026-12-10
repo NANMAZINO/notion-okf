@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![OKF](https://img.shields.io/badge/Format-OKF-emerald.svg)](./skills/notion-okf/references/schema.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20(stdlib%20only)-3776AB.svg)](./skills/notion-okf/scripts/build_bundle.py)
-[![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--64%25-orange.svg)](./benchmarks/README.ko.md)
+[![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--65%25-orange.svg)](./benchmarks/README.ko.md)
 
 **로컬 동기화나 별도 API 토큰 없이 Notion MCP를 더 빠르고 저렴하고 정확하게 쓰는 방법**
 
@@ -46,19 +46,20 @@ flowchart LR
 
 ---
 
-## 벤치마크 핵심 결과 (실제 36회 실행)
+## 벤치마크 핵심 결과 (2026-12-11)
 
-30페이지 지식 베이스 × 3개 비교군 × 4개 독립 질문(단일 조회, 2-hop 연결, `deprecated` 함정, 없는 정보 판별) × `n=3` 반복 실행(**36회 전체 정답률 100%**):
+45페이지 지식 베이스 × 3개 비교군 × 8개 독립 질문(단일 조회, 2-hop 연결, `deprecated` 함정, 없는 정보 판별, stable/draft 충돌, 과거 이력, 한국어 교차 개념, 유사 오답 함정)을 실제 Notion MCP로 실행한 결과입니다.
 
-| 조건 | 총 MCP 호출 (12회 합계) | 질의당 호출 (중앙값) | MCP 페이로드 (중앙값) | `deprecated` 오조회 | 비캐시 입력 토큰 (중앙값) |
+| 조건 | 정답 | 총 MCP 호출 | 질의당 호출 (중앙값) | 라운드 (중앙값) | 의도치 않은 `deprecated` 조회 |
 |---|---:|---:|---:|---:|---:|
-| Group A (일반 위키 + 노션 플러그인 자율 사용) | 122회 | 8.5회 | 27.0 KB | 1건 | 25,152 |
-| Group B (OKF DB + 자율 사용, 스킬 없음) | 113회 | 8.5회 | 38.9 KB | 6건 | 36,279 |
-| **Group C (OKF DB + `notion-okf` 스킬)** | **44회 (-64%)** | **3.5회** | **19.0 KB (-30% / -51%)** | **0건** | **22,420** |
+| Group A (일반 위키 + 노션 플러그인 자율 사용) | 8/8 | 60회 | 6.5회 | 2.5 | 0건 |
+| Group B (OKF DB + 자율 사용, 스킬 없음) | 7/8 | 55회 | 6.0회 | 2.5 | 3건 |
+| **Group C (OKF DB + `notion-okf` 스킬)** | **8/8** | **21회 (-65%)** | **3.0회** | **2.0** | **0건** |
 
 > **핵심 해석**
-> - **구조와 스킬은 한 세트**: 스킬 없이 OKF DB만 쓰는 경우(Group B)는 DB 페이지마다 스키마 메타데이터가 중복 로드되고 `deprecated` 문서까지 조회해 오히려 일반 위키보다 불리했습니다.
-> - **연속 대화와 대형 워크스페이스에서 효과 극대화**: 새 세션 첫 질문에서는 `SKILL.md`와 도구 스키마를 읽는 일회성 준비 시간(약 8~10초)이 들지만, 같은 대화의 2번째 질문부터(또는 100페이지 이상 워크스페이스)는 **MCP 호출 -64% 절감**이 곧바로 응답 속도와 비용 절감으로 이어집니다.
+> - **구조와 스킬은 한 세트**: 스킬 없이 OKF DB만 쓰는 경우(Group B)는 계속 워크스페이스 검색에 의존해 `deprecated` 문서를 읽었고, 세 그룹 중 유일하게 구 정책 값을 답변에 섞었습니다.
+> - **어려운 질문일수록 효과가 큼**: 문서에 없는 정책을 묻는 질문에서 스킬은 MCP 1회 호출로 끝났고 일반 위키는 18회가 필요했습니다.
+> - **콜드스타트 트레이드오프**: 새 세션은 먼저 `SKILL.md`와 조회 도구 스키마를 읽기 때문에 총 입력 토큰은 일반 위키보다 많고 단순 단일 조회는 더 느릴 수 있습니다. 연속 대화에서는 호출 및 라운드 절감 효과가 그대로 이어집니다.
 
 상세 분석, 질문별 결과, 원본 데이터: [benchmarks/README.ko.md](./benchmarks/README.ko.md)
 
@@ -137,10 +138,12 @@ notion-okf/
 │       └── scripts/
 │           └── build_bundle.py       # 표준 라이브러리 기반 OKF 빌더 및 검증기
 ├── benchmarks/
-│   ├── README.md                     # 36회 반복 v2 벤치마크 리포트 (영문)
-│   ├── README.ko.md                  # 36회 반복 v2 벤치마크 리포트 (한국어)
-│   ├── dataset.json                  # 30개 개념 NovaPay 테스트 데이터셋
-│   └── results_v2_raw.json           # 회차별 소요 시간, 호출 수, 페이로드 및 토큰 로그
+│   ├── README.md                     # 벤치마크 리포트 (영문)
+│   ├── README.ko.md                  # 벤치마크 리포트 (한국어)
+│   ├── dataset.json                  # 45개 개념 NovaPay 테스트 데이터셋
+│   ├── questions.json                # 질문, 정답 판정 조건 및 호출 예산
+│   ├── results.json                  # 회차별 지표, 도구 호출 순서 및 답변
+│   └── score.py                      # 결정적 벤치마크 채점기
 ├── examples/
 │   └── sample-bundle/                # Export 결과물 예시 OKF 번들
 └── tests/
