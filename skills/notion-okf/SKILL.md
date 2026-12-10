@@ -1,7 +1,7 @@
 ---
 name: notion-okf
 description: >-
-  Manage a Notion database structured as an Open Knowledge Format (OKF v0.3)
+  Manage a Notion database structured as an Open Knowledge Format (OKF)
   bundle for fast, low-token Notion MCP queries and clean 1:1 local OKF
   exports. Use when bootstrapping an OKF knowledge database in Notion,
   querying or curating concepts in an OKF Notion database, or exporting a
@@ -10,7 +10,7 @@ description: >-
 
 # Notion OKF Bundle Skill
 
-Operate a single Notion database as an **OKF (Open Knowledge Format v0.3)** bundle:
+Operate a single Notion database as an **OKF (Open Knowledge Format)** bundle:
 1 database = 1 bundle, 1 row = 1 concept (`concepts/<slug>.md`), database properties = YAML frontmatter, saved `Active Index` view = `index.md`.
 
 Read [references/schema.md](./references/schema.md) for the exact SQL DDL, property-to-frontmatter mapping, and export JSON schema.

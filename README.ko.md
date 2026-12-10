@@ -3,13 +3,13 @@
 [English](./README.md) | **한국어**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![OKF](https://img.shields.io/badge/OKF-v0.3-emerald.svg)](./skills/notion-okf/references/schema.md)
+[![OKF](https://img.shields.io/badge/Format-OKF-emerald.svg)](./skills/notion-okf/references/schema.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20(stdlib%20only)-3776AB.svg)](./skills/notion-okf/scripts/build_bundle.py)
 [![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--64%25-orange.svg)](./benchmarks/README.ko.md)
 
 **로컬 동기화나 별도 API 토큰 없이 Notion MCP를 더 빠르고 저렴하고 정확하게 쓰는 방법**
 
-`notion-okf`는 단일 노션 데이터베이스를 **Open Knowledge Format (OKF v0.3)** 번들 구조로 설계해 운영하는 에이전트 스킬 및 경량 도구 모음입니다. AI 에이전트가 **예측 가능한 2턴**으로 필요한 문서만 조회하고, 폐기된(`deprecated`) 문서를 걸러내며, 필요할 때는 언제든 표준 로컬 OKF 마크다운 번들로 1:1 내보낼 수 있습니다.
+`notion-okf`는 단일 노션 데이터베이스를 **Open Knowledge Format (OKF)** 번들 구조로 설계해 운영하는 에이전트 스킬 및 경량 도구 모음입니다. AI 에이전트가 **예측 가능한 2턴**으로 필요한 문서만 조회하고, 폐기된(`deprecated`) 문서를 걸러내며, 필요할 때는 언제든 표준 로컬 OKF 마크다운 번들로 1:1 내보낼 수 있습니다.
 
 ---
 
@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|
 | `Name` | 문서 제목 | 노션 기본 제목 속성 |
 | `Slug` | 고정 영문 별명 (`auth-token-policy`) | 노션 제목을 바꿔도 로컬 Export 파일명과 링크가 깨지지 않음 |
-| `Type` | 문서 분류 (`concept`, `decision`, `runbook` 등) | OKF v0.3의 유일한 필수 필드 (도메인에 맞게 자유 변경 가능) |
+| `Type` | 문서 분류 (`concept`, `decision`, `runbook` 등) | OKF의 유일한 필수 필드 (도메인에 맞게 자유 변경 가능) |
 | `Status` | `draft` / `stable` / `deprecated` | 삭제 대신 폐기 표시로 이력 보존 및 검색 노이즈 차단 |
 | `Description` | 1~2문장 핵심 요약 | 본문을 열기 **전에** AI가 읽을 페이지를 정확히 고르는 기준 |
 
@@ -106,16 +106,16 @@ unzip -o notion-okf-skill.zip -d .agents/skills && rm notion-okf-skill.zip
 
 ## 로컬 OKF Export CLI (`build_bundle.py`)
 
-오프라인 스냅샷이나 Git 버전 관리가 필요할 때 표준 OKF v0.3 번들(`index.md` + `concepts/<slug>.md`, YAML 1.2 frontmatter 및 상대 링크 자동 치환)로 변환합니다.
+오프라인 스냅샷이나 Git 버전 관리가 필요할 때 표준 OKF 번들(`index.md` + `concepts/<slug>.md`, YAML 1.2 frontmatter 및 상대 링크 자동 치환)로 변환합니다.
 
 ```bash
-# Export한 JSON 파일로부터 OKF v0.3 번들 생성
+# Export한 JSON 파일로부터 OKF 번들 생성
 python skills/notion-okf/scripts/build_bundle.py build \
   --input export.json \
   --output ./my-bundle \
   --title "My Knowledge Bundle"
 
-# OKF v0.3 규격 검증 (--strict 옵션 시 경고도 실패로 처리)
+# OKF 규격 검증 (--strict 옵션 시 경고도 실패로 처리)
 python skills/notion-okf/scripts/build_bundle.py validate --strict ./my-bundle
 ```
 
@@ -135,14 +135,14 @@ notion-okf/
 │       ├── references/
 │       │   └── schema.md             # 노션 DDL, OKF 매핑표, Export JSON 계약
 │       └── scripts/
-│           └── build_bundle.py       # 표준 라이브러리 기반 OKF v0.3 빌더 및 검증기
+│           └── build_bundle.py       # 표준 라이브러리 기반 OKF 빌더 및 검증기
 ├── benchmarks/
 │   ├── README.md                     # 36회 반복 v2 벤치마크 리포트 (영문)
 │   ├── README.ko.md                  # 36회 반복 v2 벤치마크 리포트 (한국어)
 │   ├── dataset.json                  # 30개 개념 NovaPay 테스트 데이터셋
 │   └── results_v2_raw.json           # 회차별 소요 시간, 호출 수, 페이로드 및 토큰 로그
 ├── examples/
-│   └── sample-bundle/                # Export 결과물 예시 OKF v0.3 번들
+│   └── sample-bundle/                # Export 결과물 예시 OKF 번들
 └── tests/
     └── test_build_bundle.py          # build_bundle.py 단위 테스트
 ```

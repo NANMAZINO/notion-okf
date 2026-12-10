@@ -3,13 +3,13 @@
 **English** | [한국어](./README.ko.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![OKF](https://img.shields.io/badge/OKF-v0.3-emerald.svg)](./skills/notion-okf/references/schema.md)
+[![OKF](https://img.shields.io/badge/Format-OKF-emerald.svg)](./skills/notion-okf/references/schema.md)
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20(stdlib%20only)-3776AB.svg)](./skills/notion-okf/scripts/build_bundle.py)
 [![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--64%25-orange.svg)](./benchmarks/README.md)
 
 **Make Notion MCP faster, cheaper, and cleaner — without local folder syncing or extra API tokens.**
 
-`notion-okf` is an agent skill and lightweight toolkit for structuring a single Notion database as an **Open Knowledge Format (OKF v0.3)** bundle. Your AI agent queries Notion in **2 predictable turns**, avoids reading stale `deprecated` pages, and can export the entire database 1:1 into a portable local OKF Markdown bundle whenever you need it.
+`notion-okf` is an agent skill and lightweight toolkit for structuring a single Notion database as an **Open Knowledge Format (OKF)** bundle. Your AI agent queries Notion in **2 predictable turns**, avoids reading stale `deprecated` pages, and can export the entire database 1:1 into a portable local OKF Markdown bundle whenever you need it.
 
 ---
 
@@ -38,7 +38,7 @@ You only need **5 core columns** plus one saved view (`Active Index`, filtered b
 |---|---|---|
 | `Name` | Human-readable title | Standard Notion page title |
 | `Slug` | Stable kebab-case ID (`auth-token-policy`) | Keeps exported filenames & links unbroken even when titles change |
-| `Type` | Semantic type (`concept`, `decision`, `runbook`, ...) | Required by OKF v0.3; customizable to any domain |
+| `Type` | Semantic type (`concept`, `decision`, `runbook`, ...) | Required by OKF; customizable to any domain |
 | `Status` | `draft` / `stable` / `deprecated` | Filters out retired docs without deleting history |
 | `Description` | Concise 1–2 sentence summary | Lets the agent pick the right pages **before** fetching bodies |
 
@@ -106,16 +106,16 @@ Once installed, talk to your agent naturally:
 
 ## Local OKF Export CLI (`build_bundle.py`)
 
-When you want an offline, Git-versioned OKF v0.3 snapshot (`index.md` + `concepts/<slug>.md` with YAML 1.2 frontmatter and rewritten relative links):
+When you want an offline, Git-versioned OKF snapshot (`index.md` + `concepts/<slug>.md` with YAML 1.2 frontmatter and rewritten relative links):
 
 ```bash
-# Build an OKF v0.3 bundle from an exported JSON payload
+# Build an OKF bundle from an exported JSON payload
 python skills/notion-okf/scripts/build_bundle.py build \
   --input export.json \
   --output ./my-bundle \
   --title "My Knowledge Bundle"
 
-# Validate OKF v0.3 conformance (use --strict to fail on warnings too)
+# Validate OKF conformance (use --strict to fail on warnings too)
 python skills/notion-okf/scripts/build_bundle.py validate --strict ./my-bundle
 ```
 
@@ -135,14 +135,14 @@ notion-okf/
 │       ├── references/
 │       │   └── schema.md             # Notion DDL, OKF mapping, export JSON schema
 │       └── scripts/
-│           └── build_bundle.py       # Stdlib-only OKF v0.3 builder & validator
+│           └── build_bundle.py       # Stdlib-only OKF builder & validator
 ├── benchmarks/
 │   ├── README.md                     # 36-run v2 benchmark report (English)
 │   ├── README.ko.md                  # 36-run v2 benchmark report (Korean)
 │   ├── dataset.json                  # 30-concept NovaPay test dataset
 │   └── results_v2_raw.json           # Per-run latency, call counts, payload & token metrics
 ├── examples/
-│   └── sample-bundle/                # Example exported OKF v0.3 bundle
+│   └── sample-bundle/                # Example exported OKF bundle
 └── tests/
     └── test_build_bundle.py          # Unit tests for build_bundle.py
 ```
