@@ -12,7 +12,8 @@ Both knowledge bases hold identical content under different brand names (`Helios
 
 - [dataset.json](./dataset.json): the 45 concepts
 - [questions.json](./questions.json): prompts, deterministic answer assertions, and call budgets
-- [results.json](./results.json): per-run metrics, tool sequences, and full answers
+- [results.json](./results.json): cold-start per-run metrics, tool sequences, and full answers
+- [results_warm.json](./results_warm.json): warm-start (continuous 8-question session) metrics, tool sequences, and full answers
 - [score.py](./score.py): stdlib scorer (`python benchmarks/score.py`, exits non-zero if any Group C run fails)
 
 ---
@@ -85,9 +86,31 @@ Both knowledge bases hold identical content under different brand names (`Helios
 
 ---
 
-## 4. Analysis
+## 4. Warm-Start Multi-Question Session (Q1 → Q8 in One Session)
 
-1. **Hybrid routing cuts both MCP calls and payload sharply.** Single-topic queries (Q1, Q3, Q4, Q5, Q6, Q8) use `notion-search` scoped to `data_source_url` (`page_size: 5`, `max_highlight_length: 90`), avoiding the 12 KB query-tool schema and full index dump. Multi-part queries (Q2, Q7) use one 3-column `Active Index` view query (`Name`, `Status`, `Description`) plus parallel fetches. Group C cuts median MCP payload to **7.3 KB (-58.0% vs A, -73.0% vs B)** and total calls to **21 (-65.0% vs A)**.
-2. **An OKF DB without the skill is the worst of both worlds.** Group B kept using workspace search, fetched deprecated pages on Q3 and Q5, and was the only group to leak legacy values into an answer. Every DB page fetch also appends a ~2.5 KB `<parent-data-source-schema>` block, which is why B's median payload is the largest (27.0 KB).
-3. **Zero-match stop and bilingual keyword hygiene prevent wasted fetches.** On Q4 (undocumented crypto policy), Group C stopped after 2 scoped searches (**0.5 KB payload, 15,874 uncached tokens**) vs 18 calls (28.7 KB) in Group A and 11 calls (55.2 KB) in Group B.
-4. **Cold-start overhead is small and amortizes in multi-turn sessions.** In a fresh 1-question session, Group C reads the 18-line `SKILL.md` first, adding one local turn (~4–6s). In multi-question sessions, reusing the 3-column `Active Index` rows eliminates repeated discovery calls altogether.
+To measure real-world multi-turn usage (where `SKILL.md`, tool schemas, and the 3-column `Active Index` stay in context), we ran all 8 questions sequentially inside **one continuous session per group** (24 runs, raw logs in [results_warm.json](./results_warm.json)).
+
+| Metric | Group A (Plain Wiki) | Group B (OKF DB, No Skill) | Group C (OKF DB + Skill) | C vs A | C vs B |
+|---|---:|---:|---:|---:|---:|
+| **Accurate answers** | 8/8 | 7/8 | **8/8** | | |
+| **Strict-pass (accuracy + budget + policy)** | 6/8 | 5/8 | **8/8** | **+2/8** | **+3/8** |
+| **Notion MCP calls (total)** | 27 | 24 | **15** | **-44.4%** | **-37.5%** |
+| **Notion MCP calls (median / query)** | 2.5 | 2.5 | **2.0** | **-20.0%** | **-20.0%** |
+| **Sequential MCP rounds (median)** | 1.5 | 2.0 | **1.0** | **-33.3%** | **-50.0%** |
+| **Unintended `deprecated` fetches** | 0 | 0 | **0** | | |
+| **MCP response payload (median)** | **6.2 KB** | 9.9 KB | 7.5 KB | +21.0% | **-24.2%** |
+| **Uncached input tokens (median)** | **9,445** | 11,492 | 9,857 | +4.4% | **-14.2%** |
+| **Output tokens (median)** | 1,060 | 1,039 | **998** | -5.8% | -3.9% |
+| **Total input incl. cache (median)** | **136,156** | 184,925 | 136,288 | +0.1% | **-26.3%** |
+| **Wall-clock time (median)** | 20.0s *(8–34s)* | 21.5s *(14–37s)* | **19.0s** *(13–35s)* | **-5.0%** | **-11.6%** |
+
+*Note on Group A Q5*: During Q4 (undocumented crypto policy), Group A fetched `Merchant Fee Schedule (2025-2026)` as a distractor, so Q5 completed with 0 calls (`8s`, `4,291` uncached tokens). Group B leaked the deprecated `2.90%` rate into its Q5 answer. Group C reused the 3-column `Active Index` loaded on Q1 and completed Q2, Q3, Q5, Q7, and Q8 in **1 MCP round each**.
+
+---
+
+## 5. Analysis
+
+1. **Hybrid routing cuts both MCP calls and payload sharply.** Single-topic cold-start queries (Q1, Q3, Q4, Q5, Q6, Q8) use `notion-search` scoped to `data_source_url` (`page_size: 5`, `max_highlight_length: 90`), avoiding the 12 KB query-tool schema and full index dump. Multi-part queries (Q2, Q7) and multi-question sessions reuse one 3-column `Active Index` view query (`Name`, `Status`, `Description`). In cold-start runs, Group C cuts median MCP payload to **7.3 KB (-58.0% vs A, -73.0% vs B)**, total calls to **21 (-65.0% vs A)**, and total uncached input to **147,922 (-19.0% vs A's 182,527)**.
+2. **In warm-start sessions, Group C becomes the fastest group overall.** Once `SKILL.md` and the 3-column `Active Index` are in context, median rounds drop to **1.0**, median wall-clock drops to **19.0s** (vs 20.0s A, 21.5s B), total calls drop to **15 (-44.4% vs A)**, and median uncached input drops nearly in half (`18,808 → 9,857`).
+3. **An OKF DB without the skill is the worst of both worlds.** Group B was the only group with inaccurate answers in both cold-start (Q3) and warm-start (Q5), and paid the highest uncached and total input tokens. Every DB page fetch appends a ~2.5 KB `<parent-data-source-schema>` block, which also explains why unassisted DB fetches are heavier than plain wiki pages.
+4. **Zero-match stop and bilingual keyword hygiene prevent wasted fetches.** On Q4 (undocumented crypto policy), Group C stopped after 2 scoped searches (**0.5 KB payload**) in both cold-start and warm-start, whereas Group A made 18 calls (cold) and 9 calls (warm).

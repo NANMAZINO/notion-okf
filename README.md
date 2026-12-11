@@ -59,7 +59,7 @@ Measured live on a 45-page knowledge base across 3 groups × 8 independent quest
 > **Key takeaways**
 > - **Structure + Skill must pair**: Using an OKF DB *without* the skill (Group B) kept relying on workspace search, read `deprecated` rows, and was the only group to leak legacy values into an answer.
 > - **Cuts both calls and payload**: Scoped DB search handles single-topic queries without loading the full index, while multi-part queries and series reuse a slim 3-column `Active Index` (`Name`, `Status`, `Description`). Median MCP payload drops to **7.3 KB (-58% vs plain wiki, -73% vs unassisted DB)**.
-> - **Biggest wins on hard questions**: An undocumented-policy question took 2 scoped searches (**0.5 KB payload**) with the skill vs 18 calls (28.7 KB) on a plain wiki.
+> - **Biggest wins on hard questions & warm sessions**: An undocumented-policy question took 2 scoped searches (**0.5 KB payload**) vs 18 calls (28.7 KB) on a plain wiki. In a continuous 8-question warm session, Group C cut total calls to **15 (-44% vs A)**, median rounds to **1.0**, and achieved the fastest median latency (**19.0s** vs 20.0s A, 21.5s B).
 
 Full methodology, per-question breakdown, and raw logs: [benchmarks/README.md](./benchmarks/README.md)
 
@@ -143,7 +143,8 @@ notion-okf/
 │   ├── README.ko.md                  # Benchmark report (Korean)
 │   ├── dataset.json                  # 45-concept NovaPay test dataset
 │   ├── questions.json                # Questions, answer assertions & call budgets
-│   ├── results.json                  # Per-run metrics, tool sequences & answers
+│   ├── results.json                  # Cold-start per-run metrics, tool sequences & answers
+│   ├── results_warm.json             # Warm-start (continuous session) metrics & answers
 │   └── score.py                      # Deterministic benchmark scorer
 ├── examples/
 │   └── sample-bundle/                # Example exported OKF bundle
