@@ -7,9 +7,9 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B%20(stdlib%20only)-3776AB.svg)](./skills/notion-okf/scripts/build_bundle.py)
 [![Benchmark](https://img.shields.io/badge/Notion%20MCP%20Calls--65%25-orange.svg)](./benchmarks/README.md)
 
-**Make Notion MCP faster, cheaper, and cleaner — without local folder syncing or extra API tokens.**
+**Make Notion MCP faster, lighter, and more accurate — without local folder syncing or extra API tokens.**
 
-`notion-okf` is an agent skill and lightweight toolkit for structuring a single Notion database as an **Open Knowledge Format (OKF)** bundle. Your AI agent queries Notion in **2 predictable turns**, avoids reading stale `deprecated` pages, and can export the entire database 1:1 into a portable local OKF Markdown bundle whenever you need it.
+`notion-okf` is an agent skill and lightweight toolkit for structuring a single Notion database as an **Open Knowledge Format (OKF)** bundle. Your AI agent answers in **1–2 predictable turns**, avoids reading stale `deprecated` pages, and can export the database into a portable local OKF Markdown bundle whenever you need an offline snapshot.
 
 ---
 
@@ -23,8 +23,8 @@ flowchart LR
         A3 --> A4["Follow-up searches / retries"]
     end
 
-    subgraph OKF["With notion-okf (2-Turn Fast Path)"]
-        B1[Question] --> B2["Turn 1: Scoped DB search (1 topic) or 3-col Active Index (multi-part / series)"]
+    subgraph OKF["With notion-okf (Hybrid Fast Path)"]
+        B1[Question] --> B2["Turn 1: Scoped DB search or 3-col Active Index"]
         B2 --> B3["Turn 2: Parallel fetch 1-3 exact pages"]
         B3 --> B4["Answer (0 unintended deprecated reads)"]
     end
@@ -48,20 +48,19 @@ Everything else (`Related`, `Tags`, `Resource`, `Sources`, `Stale After`, or you
 
 ## Benchmark Highlights (2026-12-11)
 
-Measured live on a 45-page knowledge base across 3 groups × 8 independent questions (single lookup, 2-hop relation, deprecated trap, undocumented policy, stable vs draft conflict, deprecated history, Korean cross-concept, near-miss):
+Measured live on a 45-page knowledge base across 3 groups × 8 questions (single lookup, 2-hop relation, deprecated trap, undocumented policy, draft conflict, history, Korean cross-concept, and near-miss) in both cold-start and warm-start sessions:
 
-| Condition | Accurate | Total MCP Calls | Median Calls / Query | Median Payload | Unintended Deprecated Fetches |
+| Condition (Cold-Start, 8 Independent Sessions) | Accurate | Total MCP Calls | Median Calls / Query | Median Payload | Unintended Deprecated |
 |---|---:|---:|---:|---:|---:|
-| Group A (Plain Wiki + Autonomous Notion Plugin) | 8/8 | 60 | 6.5 | 17.4 KB | 0 |
-| Group B (OKF DB + Autonomous, No Skill) | 7/8 | 55 | 6.0 | 27.0 KB | 3 |
+| Group A (Plain Wiki, Autonomous) | 8/8 | 60 | 6.5 | 17.4 KB | 0 |
+| Group B (OKF DB, No Skill) | 7/8 | 55 | 6.0 | 27.0 KB | 3 |
 | **Group C (OKF DB + `notion-okf` Skill)** | **8/8** | **21 (-65%)** | **2.5** | **7.3 KB (-58%)** | **0** |
 
-> **Key takeaways**
-> - **Structure + Skill must pair**: Using an OKF DB *without* the skill (Group B) kept relying on workspace search, read `deprecated` rows, and was the only group to leak legacy values into an answer.
-> - **Cuts both calls and payload**: Scoped DB search handles single-topic queries without loading the full index, while multi-part queries and series reuse a slim 3-column `Active Index` (`Name`, `Status`, `Description`). Median MCP payload drops to **7.3 KB (-58% vs plain wiki, -73% vs unassisted DB)**.
-> - **Biggest wins on hard questions & warm sessions**: An undocumented-policy question took 2 scoped searches (**0.5 KB payload**) vs 18 calls (28.7 KB) on a plain wiki. In a continuous 8-question warm session, Group C cut total calls to **15 (-44% vs A)**, median rounds to **1.0**, and achieved the fastest median latency (**19.0s** vs 20.0s A, 21.5s B).
+- **Structure and skill work as a pair**: Without the skill, Group B fell back to workspace search, read `deprecated` pages, and leaked legacy values into answers.
+- **Smaller payloads and fewer calls**: Single-topic queries use scoped DB search instead of loading the full index, while multi-part and follow-up queries reuse a 3-column `Active Index` (`Name`, `Status`, `Description`). Median payload drops to **7.3 KB** (-58% vs plain wiki, -73% vs unassisted DB).
+- **Fastest in multi-turn sessions**: In a continuous 8-question warm session, Group C used **15 total calls** (-44% vs A), **1.0 median round**, and the fastest median latency (**19.0s** vs 20.0s A, 21.5s B).
 
-Full methodology, per-question breakdown, and raw logs: [benchmarks/README.md](./benchmarks/README.md)
+Full methodology, cold-start and warm-start tables, and raw logs: [benchmarks/README.md](./benchmarks/README.md)
 
 ---
 
@@ -81,7 +80,7 @@ Download `notion-okf-skill.zip` from the [latest GitHub Release](https://github.
 | **Codex CLI** | `.agents/skills/notion-okf/` | `~/.codex/skills/notion-okf/` |
 | **Cursor** | `.cursor/skills/notion-okf/` | `~/.cursor/skills/notion-okf/` |
 | **Antigravity** | `.agents/skills/notion-okf/` | `~/.gemini/config/skills/notion-okf/` |
-| **Other MCP Agents** | Include [SKILL.md](./skills/notion-okf/SKILL.md) in `AGENTS.md`, `CLAUDE.md`, or system instructions | — |
+| **Other MCP Agents** | Point `AGENTS.md`, `CLAUDE.md`, or system instructions to [SKILL.md](./skills/notion-okf/SKILL.md) (keep `references/` alongside it) | — |
 
 ```bash
 # Quick install via Release zip (no git clone required)

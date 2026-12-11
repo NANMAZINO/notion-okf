@@ -2,7 +2,7 @@
 
 **English** | [한국어](./README.ko.md)
 
-A live benchmark (**45 pages × 3 groups × 8 independent questions**, 24 runs) comparing Notion MCP call count, sequential rounds, MCP payload size, token usage, and wall-clock latency across:
+A live benchmark (**45 pages × 3 groups × 8 questions**, 24 cold-start runs + 24 warm-start runs = **48 runs total**) comparing Notion MCP call count, sequential rounds, payload size, token usage, and wall-clock latency across:
 
 - **Group A (Plain Wiki + Autonomous Notion Plugin)**: 45 pages in a normal nested page tree (`HeliosPay Wiki` with 4 folders). The agent picks Notion MCP tools on its own.
 - **Group B (OKF DB + Autonomous Notion Plugin, No Skill)**: The same 45 pages in an OKF-structured Notion database (`OKF Benchmark KB` / `NovaPay`), without the `notion-okf` skill.
@@ -14,14 +14,14 @@ Both knowledge bases hold identical content under different brand names (`Helios
 - [questions.json](./questions.json): prompts, deterministic answer assertions, and call budgets
 - [results.json](./results.json): cold-start per-run metrics, tool sequences, and full answers
 - [results_warm.json](./results_warm.json): warm-start (continuous 8-question session) metrics, tool sequences, and full answers
-- [score.py](./score.py): stdlib scorer (`python benchmarks/score.py`, exits non-zero if any Group C run fails)
+- [score.py](./score.py): stdlib scorer (`python benchmarks/score.py` for cold-start, `python benchmarks/score.py --results benchmarks/results_warm.json` for warm-start; exits non-zero if any Group C run fails)
 
 ---
 
 ## 1. Dataset & Questions
 
 - **Scale**: 45 pages (`33 stable`, `4 draft`, `7 deprecated`, 1 empty-status stub), mixed Korean/English, with tables, CLI runbooks, conflicting draft/stable policies, near-miss distractors, and a 2-hop relation chain (`token-revocation-runbook` → `api-rate-limits` → `waf-unblock-runbook`).
-- **Independent sessions**: Each run used a fresh, isolated agent context (`n=1` per cell, model `gemini-4-neon-medium`, prompted in Korean).
+- **Execution modes**: Model `gemini-4-neon-medium`, prompted in Korean. Cold-start runs each question in a fresh, isolated session; warm-start runs Q1 → Q8 sequentially in one continuous session per group.
 
 | ID | Scenario | What it tests |
 |---|---|---|
@@ -36,16 +36,18 @@ Both knowledge bases hold identical content under different brand names (`Helios
 
 ---
 
-## 2. Overall Results (8 runs per group, Median & Total)
+## 2. Cold-Start Results (8 Independent Sessions per Group)
 
 | Metric | Group A (Plain Wiki) | Group B (OKF DB, No Skill) | Group C (OKF DB + Skill) | C vs A | C vs B |
 |---|---:|---:|---:|---:|---:|
 | **Accurate answers** | 8/8 | 7/8 | **8/8** | | |
+| **Strict-pass (accuracy + budget + policy)** | 2/8 | 1/8 | **8/8** | **+6/8** | **+7/8** |
 | **Notion MCP calls (total)** | 60 | 55 | **21** | **-65.0%** | **-61.8%** |
 | **Notion MCP calls (median / query)** | 6.5 | 6.0 | **2.5** | **-61.5%** | **-58.3%** |
 | **Sequential MCP rounds (median)** | 2.5 | 2.5 | **2.0** | -20.0% | -20.0% |
 | **Unintended `deprecated` fetches** | 0 | 3 | **0** | | **-100%** |
 | **MCP response payload (median)** | 17.4 KB | 27.0 KB | **7.3 KB** | **-58.0%** | **-73.0%** |
+| **Uncached input tokens (total)** | 182,527 | 249,906 | **147,922** | **-19.0%** | **-40.8%** |
 | **Uncached input tokens (median)** | **17,462** | 30,733 | 18,808 | +7.7% | **-38.8%** |
 | **Output tokens (median)** | 2,238 | 2,044 | **2,031** | -9.2% | -0.6% |
 | **Total input incl. cache (median)** | **125,564** | 148,532 | 148,452 | +18.2% | -0.1% |
@@ -55,7 +57,7 @@ Both knowledge bases hold identical content under different brand names (`Helios
 
 ---
 
-## 3. Per-Question Breakdown
+## 3. Cold-Start Per-Question Breakdown
 
 | Question | Group | Wall-Clock | MCP Calls | Rounds | Payload | Uncached In | Deprecated Fetches |
 |---|---|---:|---:|---:|---:|---:|---:|
