@@ -14,7 +14,7 @@ Reference OKF v0.3 bundle illustrating how a Notion database exports to local Ma
 
 ## decision
 
-- [Notion MCP Two-Turn Query Pattern](./concepts/notion-mcp-query-pattern.md) — Query the Active Index saved view first and selectively fetch only 1-3 matching pages in parallel.
+- [Notion MCP Query Pattern](./concepts/notion-mcp-query-pattern.md) — Search once for a single topic or reuse an index for a series of questions. Check page status before citing policy.
 
 ## runbook
 

@@ -1,7 +1,7 @@
 ---
 type: decision
-title: Notion MCP Two-Turn Query Pattern
-description: Query the Active Index saved view first and selectively fetch only 1-3 matching pages in parallel.
+title: Notion MCP Query Pattern
+description: Search once for a single topic or reuse an index for a series of questions. Check page status before citing policy.
 status: stable
 tags:
   - notion-mcp
@@ -12,20 +12,16 @@ related:
 updated_at: "2026-12-11T00:00:00Z"
 ---
 
-# Notion MCP Two-Turn Query Pattern
+# Notion MCP Query Pattern
 
 ## Decision
 
-Always read from the bundle database in two turns instead of running workspace-wide `notion-search`:
-
-1. Call `notion-query-data-sources` with `mode: "view"`, `view_url` set to `Active Index`, and `filter_properties: "visible"`.
-2. Pick the 1-3 matching rows using `Description`, `Type`, and `Related`, then call `notion-fetch` in parallel.
+1. For one topic, use the collection's `data_source_url` with `notion-search` and a distinctive term such as `webhook retry`. For a series, keep the Active Index rows and URLs in the current session. Match terms against both `Name` and `Description`. Skip discovery for known URLs.
+2. Fetch only the missing sources in parallel. Check each page's `Status` before citing it. Use stable pages for current policies. Search separately for history because the Active Index excludes retired versions.
 
 ## Rationale
 
-- Eliminates noisy workspace searches and blind page fetches.
-- Avoids SQL plan quota limits by relying on `view` and `rows` modes.
-- Keeps prompt token overhead minimal while preserving full rich-text fidelity.
+A targeted search avoids reading every row for one fact. Across a series, one index can save repeated searches. A summary can reveal a relevant page even when its title omits the keyword. A missed index entry calls for a scoped search. Report the limits of a failed search.
 
 ## Related
 

@@ -26,5 +26,5 @@ Keeping `description` to 1-2 sentences and `slug` in stable kebab-case lets agen
 
 ## Related
 
-- [Notion MCP Two-Turn Query Pattern](./notion-mcp-query-pattern.md)
+- [Notion MCP Query Pattern](./notion-mcp-query-pattern.md)
 - [Exporting a Notion Database to Local OKF](./bundle-export-runbook.md)
