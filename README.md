@@ -24,9 +24,9 @@ flowchart LR
     end
 
     subgraph OKF["With notion-okf (2-Turn Fast Path)"]
-        B1[Question] --> B2["Turn 1: Read Active Index view (1 call)"]
+        B1[Question] --> B2["Turn 1: Scoped DB search (1 topic) or 3-col Active Index (multi-part / series)"]
         B2 --> B3["Turn 2: Parallel fetch 1-3 exact pages"]
-        B3 --> B4["Answer (0 deprecated reads)"]
+        B3 --> B4["Answer (0 unintended deprecated reads)"]
     end
 ```
 
@@ -50,16 +50,16 @@ Everything else (`Related`, `Tags`, `Resource`, `Sources`, `Stale After`, or you
 
 Measured live on a 45-page knowledge base across 3 groups × 8 independent questions (single lookup, 2-hop relation, deprecated trap, undocumented policy, stable vs draft conflict, deprecated history, Korean cross-concept, near-miss):
 
-| Condition | Accurate | Total MCP Calls | Median Calls / Query | Median Rounds | Unintended Deprecated Fetches |
+| Condition | Accurate | Total MCP Calls | Median Calls / Query | Median Payload | Unintended Deprecated Fetches |
 |---|---:|---:|---:|---:|---:|
-| Group A (Plain Wiki + Autonomous Notion Plugin) | 8/8 | 60 | 6.5 | 2.5 | 0 |
-| Group B (OKF DB + Autonomous, No Skill) | 7/8 | 55 | 6.0 | 2.5 | 3 |
-| **Group C (OKF DB + `notion-okf` Skill)** | **8/8** | **21 (-65%)** | **3.0** | **2.0** | **0** |
+| Group A (Plain Wiki + Autonomous Notion Plugin) | 8/8 | 60 | 6.5 | 17.4 KB | 0 |
+| Group B (OKF DB + Autonomous, No Skill) | 7/8 | 55 | 6.0 | 27.0 KB | 3 |
+| **Group C (OKF DB + `notion-okf` Skill)** | **8/8** | **21 (-65%)** | **2.5** | **7.3 KB (-58%)** | **0** |
 
 > **Key takeaways**
 > - **Structure + Skill must pair**: Using an OKF DB *without* the skill (Group B) kept relying on workspace search, read `deprecated` rows, and was the only group to leak legacy values into an answer.
-> - **Biggest wins on hard questions**: An undocumented-policy question took 1 MCP call with the skill vs 18 on a plain wiki.
-> - **Cold-start trade-off**: A fresh session first loads `SKILL.md` and the query tool schema, so total input tokens are higher than a plain wiki and simple single-page lookups can be slower; in warm sessions the call and round reduction carries over directly.
+> - **Cuts both calls and payload**: Scoped DB search handles single-topic queries without loading the full index, while multi-part queries and series reuse a slim 3-column `Active Index` (`Name`, `Status`, `Description`). Median MCP payload drops to **7.3 KB (-58% vs plain wiki, -73% vs unassisted DB)**.
+> - **Biggest wins on hard questions**: An undocumented-policy question took 2 scoped searches (**0.5 KB payload**) with the skill vs 18 calls (28.7 KB) on a plain wiki.
 
 Full methodology, per-question breakdown, and raw logs: [benchmarks/README.md](./benchmarks/README.md)
 
@@ -132,9 +132,10 @@ notion-okf/
 ├── README.ko.md                      # Korean README
 ├── skills/
 │   └── notion-okf/
-│       ├── SKILL.md                  # Agent skill (Bootstrap, Query, Curate, Export)
+│       ├── SKILL.md                  # Lightweight read-first agent skill (18 lines)
 │       ├── references/
-│       │   └── schema.md             # Notion DDL, OKF mapping, export JSON schema
+│       │   ├── index.md              # Filtered view/rows lookup & fallback rules
+│       │   └── schema.md             # Notion DDL, write/curate workflows, export contract
 │       └── scripts/
 │           └── build_bundle.py       # Stdlib-only OKF builder & validator
 ├── benchmarks/

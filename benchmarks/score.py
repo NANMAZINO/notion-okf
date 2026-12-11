@@ -7,7 +7,7 @@ import argparse
 import json
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +42,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--questions", type=Path, default=HERE / "questions.json")
     parser.add_argument("--results", type=Path, default=HERE / "results.json")
+    parser.add_argument(
+        "--require-improvement", action="store_true",
+        help="Also require lower median uncached input and wall time than A on the same questions.",
+    )
     args = parser.parse_args(argv)
 
     questions = {q["id"]: q for q in json.loads(args.questions.read_text(encoding="utf-8"))["questions"]}
@@ -66,12 +70,25 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"{group} | {sum(r['accurate'] for r in rows)}/{len(rows)} | {sum(r['passed'] for r in rows)}/{len(rows)} | "
             f"{sum(r['mcp_calls'] for r in rows)}/{median(rows, 'mcp_calls'):.1f} | {median(rows, 'mcp_rounds'):.1f} | "
-            f"{median(rows, 'mcp_resp_bytes') / 1024:.1f} | {median(rows, 'uncached_in'):.0f} | "
+            f"{median(rows, 'mcp_resp_bytes') / 1024:.1f} | {median(rows, 'uncached_in'):.1f} | "
             f"{median(rows, 'out_tok'):.0f} | {median(rows, 'wall_s'):.1f} | {sum(r['deprecated_fetches'] for r in rows)}"
         )
 
     skill_rows = by_group.get(SKILL_GROUP, [])
-    return 0 if skill_rows and all(r["passed"] for r in skill_rows) else 1
+    passed = bool(skill_rows) and all(r["passed"] for r in skill_rows)
+    if args.require_improvement:
+        baseline = by_group.get("A", [])
+        counts = Counter(r["question"] for r in skill_rows)
+        if counts.keys() != questions.keys() or counts != Counter(r["question"] for r in baseline):
+            print("FAIL: A and C need all questions with matching run counts.", file=sys.stderr)
+            return 1
+        for key in ("uncached_in", "wall_s"):
+            before, after = median(baseline, key), median(skill_rows, key)
+            improved = after < before
+            print(f"{'PASS' if improved else 'FAIL'} median {key}: A={before:g} C={after:g}")
+            print(f"     total {key}: A={sum(r[key] for r in baseline):g} C={sum(r[key] for r in skill_rows):g}")
+            passed = passed and improved
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
